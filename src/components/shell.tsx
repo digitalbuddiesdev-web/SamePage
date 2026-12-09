@@ -51,7 +51,7 @@ function isCurrent(pathname: string, href: string) {
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { ready, state } = useStore();
-  const bare = pathname === "/onboarding" || pathname === "/auth";
+  const bare = pathname === "/auth";
   const eventMode = pathname === "/waiting" || pathname === "/room" || pathname === "/reveal";
   const adminMode = pathname === "/admin";
   const matchCount = state.matches.filter((m) => !m.blocked).length;

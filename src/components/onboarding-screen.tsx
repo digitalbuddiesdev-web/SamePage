@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { MotionArtCard, SafetyPrismGraphic } from "@/components/art-showcase";
 import { ProfileForm } from "@/components/profile-form";
 import { useStore } from "@/lib/store";
 import type { Profile, RoomMode } from "@/lib/types";
@@ -21,20 +23,72 @@ export function OnboardingScreen() {
       router.push("/waiting");
       return;
     }
-    router.push("/");
+    router.push("/you");
   }
 
   return (
     <section className="onboarding-shell">
-      <h1>Create your profile</h1>
-      <p className="lede">
-        Four quick steps set up your 9:00 PM room. Your name and details stay behind the veil until a mutual yes.
-      </p>
-      <ProfileForm
-        initial={state.profile}
-        submitLabel={next === "waiting" ? "Save & enter tonight's room" : "Save and continue"}
-        onSave={onSave}
-      />
+      <div className="onboarding-hero-head">
+        <div>
+          <span className="meta">4-STEP SETUP · TAKES UNDER 90 SECONDS</span>
+          <h1>Create your profile</h1>
+          <p className="lede">
+            Set up your 9:00 PM room and veiled Discover card. Your name and photos stay hidden behind the veil until both people say yes.
+          </p>
+        </div>
+        {state.profile ? (
+          <Link href="/you" className="btn-ghost">
+            View Bento Studio &rarr;
+          </Link>
+        ) : null}
+      </div>
+
+      <div className="onboarding-studio-grid">
+        <div className="onboarding-wizard-col">
+          <ProfileForm
+            initial={state.profile}
+            submitLabel={next === "waiting" ? "Save & enter tonight's room" : "Save & open profile"}
+            onSave={onSave}
+          />
+        </div>
+
+        <aside className="onboarding-trust-col" aria-label="Privacy and setup guide">
+          <div className="onboarding-art-card">
+            <MotionArtCard
+              src="/art/human-room-duo.jpg"
+              alt="Two 3D stylized strangers separated by a frosted glass veil"
+              badge="VEIL BY DEFAULT"
+              caption="Words first. Photos unlock only on mutual yes."
+              aspect="square"
+              floatMode="breathe"
+            />
+          </div>
+
+          <div className="panel onboarding-trust-card">
+            <div className="onboarding-trust-head">
+              <SafetyPrismGraphic size={38} />
+              <div>
+                <span className="meta">BUILT FOR TRUST</span>
+                <h2>What stays private</h2>
+              </div>
+            </div>
+            <ul className="onboarding-trust-list">
+              <li>
+                <strong>Name &amp; photos stay veiled</strong>
+                <span className="quiet">Locked during every 7-minute room and veiled on Discover until mutual match.</span>
+              </li>
+              <li>
+                <strong>City-level matching only</strong>
+                <span className="quiet">We never ask for or store GPS coordinates.</span>
+              </li>
+              <li>
+                <strong>Delete anytime</strong>
+                <span className="quiet">Hold-to-clear removes your profile and history on the spot.</span>
+              </li>
+            </ul>
+          </div>
+        </aside>
+      </div>
     </section>
   );
 }

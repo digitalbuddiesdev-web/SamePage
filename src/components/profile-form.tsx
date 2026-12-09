@@ -285,9 +285,18 @@ export function ProfileForm({
   }
 
   const progressPct = Math.round(((step + 1) / STEP_LABELS.length) * 100);
-  const agePreview = values.dateOfBirth
-    ? Math.max(18, new Date().getFullYear() - new Date(values.dateOfBirth).getFullYear())
+  const parsedAge = values.dateOfBirth
+    ? (() => {
+        const d = new Date(values.dateOfBirth);
+        if (Number.isNaN(d.getTime())) return null;
+        const now = new Date();
+        let a = now.getFullYear() - d.getFullYear();
+        const m = now.getMonth() - d.getMonth();
+        if (m < 0 || (m === 0 && now.getDate() < d.getDate())) a -= 1;
+        return a;
+      })()
     : null;
+  const agePreview = parsedAge !== null && parsedAge >= 18 ? parsedAge : null;
 
   return (
     <form className="form-grid form-wrap onboarding-form panel" noValidate onSubmit={onSubmit}>
@@ -343,7 +352,18 @@ export function ProfileForm({
                     onChange={(event) => update("email", event.target.value)}
                   />
                 </Field>
-                <Field id="dateOfBirth" label="Date of birth" hint="You must be 18 or older." error={errors.dateOfBirth}>
+                <Field
+                  id="dateOfBirth"
+                  label="Date of birth"
+                  hint={
+                    parsedAge !== null
+                      ? parsedAge >= 18
+                        ? `Verified age: ${parsedAge} ✓ (18+ required)`
+                        : `Age ${parsedAge} — you must be 18 or older.`
+                      : "You need to be 18 or older."
+                  }
+                  error={errors.dateOfBirth}
+                >
                   <DatePicker
                     value={values.dateOfBirth}
                     onChange={(v) => update("dateOfBirth", v)}
