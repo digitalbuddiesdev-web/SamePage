@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } f
 import { AnimatedSwitch } from "@/components/ui/animated-switch";
 import { cities, computeSharedSignals, intentions, partners } from "@/lib/sample";
 import { useStore } from "@/lib/store";
+import { SelectField } from "@/components/profile-form";
 import type { PartnerPersona } from "@/lib/types";
 
 type SwipeHistoryItem = {
@@ -259,33 +260,23 @@ export function DiscoverScreen() {
         <section className="discover-filters panel" aria-label="Discovery filters">
           <div className="field">
             <label htmlFor="filter-city">City</label>
-            <select
+            <SelectField
               id="filter-city"
               value={cityFilter}
-              onChange={(e) => setCityFilter(e.target.value)}
-            >
-              <option value="all">All cities</option>
-              {cities.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              onChange={setCityFilter}
+              options={["all", ...cities]}
+              placeholder="All cities"
+            />
           </div>
           <div className="field">
             <label htmlFor="filter-intention">Intention</label>
-            <select
+            <SelectField
               id="filter-intention"
               value={intentionFilter}
-              onChange={(e) => setIntentionFilter(e.target.value)}
-            >
-              <option value="all">Any intention</option>
-              {intentions.map((intent) => (
-                <option key={intent} value={intent}>
-                  {intent}
-                </option>
-              ))}
-            </select>
+              onChange={setIntentionFilter}
+              options={["all", ...intentions]}
+              placeholder="Any intention"
+            />
           </div>
           <div className="field">
             <label htmlFor="filter-age">Max age: {maxAge}</label>

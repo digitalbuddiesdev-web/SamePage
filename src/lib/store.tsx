@@ -246,6 +246,62 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => { void supabase.removeChannel(channel); };
   }, [state.night.roomId]);
 
+  const activeMatchIdsKey = state.matches
+    .map((m) => m.matchId)
+    .filter((id): id is string => Boolean(id))
+    .join(",");
+
+  useEffect(() => {
+    const supabase = createSupabaseClient();
+    if (!supabase || !activeMatchIdsKey) return;
+    let myUserId: string | null = null;
+    void supabase.auth.getUser().then(({ data }) => {
+      myUserId = data.user?.id ?? null;
+    });
+    const matchIds = new Set(activeMatchIdsKey.split(","));
+    const channel = supabase
+      .channel(`matches:${activeMatchIdsKey}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "match_messages" },
+        (payload) => {
+          const msg = payload.new as {
+            id: string;
+            match_id: string;
+            sender_id: string | null;
+            sender_kind: "user" | "persona";
+            body: string;
+            created_at: string;
+          };
+          if (!matchIds.has(msg.match_id)) return;
+          const from: "you" | "them" =
+            msg.sender_kind === "persona"
+              ? "them"
+              : myUserId && msg.sender_id === myUserId
+                ? "you"
+                : "them";
+          setState((current) => ({
+            ...current,
+            matches: current.matches.map((thread) =>
+              thread.matchId === msg.match_id && !thread.messages.some((m) => m.id === msg.id)
+                ? {
+                    ...thread,
+                    messages: [
+                      ...thread.messages,
+                      { id: msg.id, from, text: msg.body, at: Date.parse(msg.created_at) },
+                    ],
+                  }
+                : thread
+            ),
+          }));
+        }
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [activeMatchIdsKey]);
+
   const saveProfile = useCallback((profile: Profile) => {
     setState((current) => ({ ...current, profile }));
     const supabase = createSupabaseClient();

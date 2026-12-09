@@ -1,6 +1,6 @@
 "use client";
 
-import { cloneElement, isValidElement, useState } from "react";
+import { cloneElement, isValidElement, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactElement, ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { cities, genders, intentions, interestOptions } from "@/lib/sample";
@@ -54,6 +54,89 @@ const STEP_LABELS = [
   { title: "City & interests", sub: "Location & sparks" },
   { title: "Photos & preview", sub: "4+ veiled photos & bio" },
 ] as const;
+
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"] as const;
+
+function daysInMonth(year: number, month: number) { return new Date(year, month + 1, 0).getDate(); }
+function isoDate(y: number, m: number, d: number) { return `${y}-${String(m + 1).padStart(2,"0")}-${String(d).padStart(2,"0")}`; }
+function parseIsoDate(v: string) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v); if (!m) return null; return { y: +m[1], m: +m[2]-1, d: +m[3] }; }
+
+function DatePicker({ id, value, onChange, error, "aria-describedby": describedBy }: { id?: string; value: string; onChange: (v: string) => void; error?: string; "aria-describedby"?: string; "aria-invalid"?: boolean }) {
+  const parsed = parseIsoDate(value);
+  const today = new Date();
+  const maxYear = today.getFullYear() - 18;
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"day" | "year">("day");
+  const [viewYear, setViewYear] = useState(parsed?.y ?? 1998);
+  const [viewMonth, setViewMonth] = useState(parsed?.m ?? 0);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!open) return; function onDoc(e: MouseEvent) { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); } function onKey(e: KeyboardEvent){ if(e.key==="Escape") setOpen(false); } document.addEventListener("mousedown", onDoc); document.addEventListener("keydown", onKey); return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); }; }, [open]);
+  useEffect(() => { if (parsed) { setViewYear(parsed.y); setViewMonth(parsed.m); } }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+  const dim = daysInMonth(viewYear, viewMonth);
+  const cells: Array<number | null> = [...Array(firstDow).fill(null), ...Array.from({length: dim}, (_,i)=>i+1)];
+  const label = parsed ? `${parsed.d} ${MONTHS[parsed.m]} ${parsed.y}` : "Select date of birth";
+  const canNext = viewYear < maxYear || (viewYear === maxYear && viewMonth < today.getMonth());
+  const years = Array.from({length: maxYear - 1900 + 1}, (_,i) => maxYear - i);
+  return (
+    <div className="datepick" ref={ref}>
+      <button type="button" id={id} className={"datepick-trigger" + (error ? " is-error" : "")} aria-haspopup="dialog" aria-expanded={open} aria-describedby={describedBy} data-invalid={error ? "true" : undefined} onClick={() => { setOpen((o) => !o); setMode("day"); }}>
+        <span className={parsed ? "" : "datepick-placeholder"}>{label}</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.5"/><path d="M16 3v4M8 3v4M3 10h18" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
+      </button>
+      {open ? (
+        <div className="datepick-pop" role="dialog" aria-label="Choose date">
+          <div className="datepick-head">
+            <button type="button" className="datepick-nav" aria-label="Previous month" onClick={() => { const nm = viewMonth === 0 ? 11 : viewMonth-1; const ny = viewMonth === 0 ? viewYear-1 : viewYear; if (ny >= 1900) { setViewMonth(nm); setViewYear(ny); } }}>‹</button>
+            <button type="button" className="datepick-month-btn" onClick={() => setMode((m) => m === "year" ? "day" : "year")}>{MONTHS[viewMonth]} {viewYear}</button>
+            <button type="button" className="datepick-nav" aria-label="Next month" disabled={!canNext} onClick={() => { if (!canNext) return; const nm = viewMonth === 11 ? 0 : viewMonth+1; const ny = viewMonth === 11 ? viewYear+1 : viewYear; setViewMonth(nm); setViewYear(ny); }}>›</button>
+          </div>
+          {mode === "year" ? (
+            <div className="datepick-years">
+              {years.map((y) => <button type="button" key={y} className={"datepick-year" + (y===viewYear?" is-selected":"")} onClick={() => { setViewYear(y); setMode("day"); }}>{y}</button>)}
+            </div>
+          ) : (
+            <>
+              <div className="datepick-grid datepick-dow">{["Su","Mo","Tu","We","Th","Fr","Sa"].map((d) => <span key={d}>{d}</span>)}</div>
+              <div className="datepick-grid">
+                {cells.map((day, i) => {
+                  if (day === null) return <span key={`e-${i}`} />;
+                  const disabled = viewYear > maxYear || (viewYear === maxYear && (viewMonth > today.getMonth() || (viewMonth === today.getMonth() && day > today.getDate()))) || viewYear < 1900;
+                  const selected = parsed?.y === viewYear && parsed?.m === viewMonth && parsed?.d === day;
+                  return <button type="button" key={day} className={"datepick-day" + (selected ? " is-selected" : "")} disabled={disabled} onClick={() => { onChange(isoDate(viewYear, viewMonth, day)); setOpen(false); }}>{day}</button>;
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function SelectField({ id, value, onChange, options, placeholder, error, "aria-describedby": describedBy }: { id?: string; value: string; onChange: (v: string) => void; options: readonly string[]; placeholder: string; error?: string; "aria-describedby"?: string; "aria-invalid"?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!open) return; function onDoc(e: MouseEvent) { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); } function onKey(e: KeyboardEvent) { if (e.key === "Escape") setOpen(false); } document.addEventListener("mousedown", onDoc); document.addEventListener("keydown", onKey); return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); }; }, [open]);
+  const label = value || placeholder;
+  return (
+    <div className="selectfield" ref={ref}>
+      <button type="button" id={id} className={"selectfield-trigger" + (error ? " is-error" : "")} aria-haspopup="listbox" aria-expanded={open} aria-describedby={describedBy} data-invalid={error ? "true" : undefined} onClick={() => setOpen((o) => !o)}>
+        <span className={value ? "" : "selectfield-placeholder"}>{label}</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+      </button>
+      {open ? (
+        <ul className="selectfield-list" role="listbox" aria-labelledby={id}>
+          {options.map((opt) => (
+            <li key={opt} role="option" aria-selected={opt === value}>
+              <button type="button" className={"selectfield-option" + (opt === value ? " is-selected" : "")} onClick={() => { onChange(opt); setOpen(false); }}>{opt}</button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
 
 const BIO_STARTERS = [
   "Slow Sunday walks, old film songs, and filter coffee.",
@@ -261,13 +344,10 @@ export function ProfileForm({
                   />
                 </Field>
                 <Field id="dateOfBirth" label="Date of birth" hint="You must be 18 or older." error={errors.dateOfBirth}>
-                  <input
-                    type="date"
-                    autoComplete="bday"
-                    min="1900-01-01"
-                    max="9999-12-31"
+                  <DatePicker
                     value={values.dateOfBirth}
-                    onChange={(event) => update("dateOfBirth", event.target.value)}
+                    onChange={(v) => update("dateOfBirth", v)}
+                    error={errors.dateOfBirth}
                   />
                 </Field>
                 <Field id="name" label="First name" hint="Stays hidden behind the veil until you both say yes." error={errors.name}>
@@ -376,20 +456,14 @@ export function ProfileForm({
 
                 <div className="field">
                   <label htmlFor="city">City</label>
-                  <select
+                  <SelectField
                     id="city"
                     value={values.city}
-                    aria-invalid={errors.city ? true : undefined}
-                    aria-describedby={errors.city ? "city-error" : "city-hint"}
-                    onChange={(event) => update("city", event.target.value)}
-                  >
-                    <option value="">Choose a city</option>
-                    {cities.map((city) => (
-                      <option key={city} value={city}>
-                        {city}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => update("city", v)}
+                    options={cities}
+                    placeholder="Choose a city"
+                    error={errors.city}
+                  />
                   {errors.city ? (
                     <p id="city-error" className="error">{errors.city}</p>
                   ) : (

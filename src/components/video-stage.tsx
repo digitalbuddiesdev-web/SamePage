@@ -35,6 +35,7 @@ export function VideoStage({
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
+  const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
   const channelRef = useRef<ReturnType<NonNullable<ReturnType<typeof createSupabaseClient>>["channel"]> | null>(null);
   const peerIdRef = useRef<string>("");
 
@@ -69,6 +70,7 @@ export function VideoStage({
     if (remoteVideoRef.current) {
       remoteVideoRef.current.srcObject = null;
     }
+    pendingIceRef.current = [];
     setRemoteLive(false);
   }, []);
 
@@ -142,6 +144,10 @@ export function VideoStage({
         if (msg.type === "offer") {
           const pc = ensurePeer();
           await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+          for (const candidate of pendingIceRef.current) {
+            await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {});
+          }
+          pendingIceRef.current = [];
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           sendSignal({ type: "answer", from: peerIdRef.current, sdp: answer });
@@ -150,12 +156,21 @@ export function VideoStage({
 
         if (msg.type === "answer" && pcRef.current) {
           await pcRef.current.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+          for (const candidate of pendingIceRef.current) {
+            await pcRef.current.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {});
+          }
+          pendingIceRef.current = [];
           return;
         }
 
-        if (msg.type === "ice" && pcRef.current) {
+        if (msg.type === "ice") {
+          const pc = pcRef.current;
+          if (!pc || !pc.remoteDescription) {
+            pendingIceRef.current.push(msg.candidate);
+            return;
+          }
           try {
-            await pcRef.current.addIceCandidate(new RTCIceCandidate(msg.candidate));
+            await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
           } catch {
             // Ignore stale ICE candidates during renegotiation.
           }

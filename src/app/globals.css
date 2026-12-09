@@ -991,7 +991,8 @@ button.chip:hover {
 
 button.chip:active { transform: translateY(1px); }
 
-.chip[aria-pressed="true"] {
+.chip[aria-pressed="true"],
+.chip[aria-checked="true"] {
   background: var(--bg-accent-primary);
   color: var(--fg-on-accent);
   font-weight: 700;
@@ -6571,6 +6572,27 @@ h1, h2, h3, .wordmark {
   }
 }
 
+.matched-photos-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.matched-photos-strip img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--rad-md);
+  box-shadow: var(--elev-ring);
+}
+
+@media (max-width: 560px) {
+  .matched-photos-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
   .wave-header-card {
     flex-direction: column;
@@ -6599,3 +6621,44 @@ h1, h2, h3, .wordmark {
     width: 92px;
   }
 }
+
+/* Custom date picker + select (profile form) */
+.datepick, .selectfield { position: relative; }
+.datepick-trigger, .selectfield-trigger {
+  width: 100%; min-height: 44px; padding: 10px 14px; border-radius: var(--rad-sm); border: 0;
+  background: var(--bg-elevated); color: var(--fg-primary);
+  box-shadow: rgba(255,255,255,0.14) 0 0 0 1px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  font: inherit; font-size: var(--fs-md); cursor: pointer; text-align: left;
+  transition: box-shadow var(--dur-fast) ease, background-color var(--dur-fast) ease;
+}
+.datepick-trigger:hover, .selectfield-trigger:hover { box-shadow: rgba(255,255,255,0.24) 0 0 0 1px; }
+.datepick-trigger:focus-visible, .selectfield-trigger:focus-visible { background: var(--bg-card); box-shadow: var(--bg-accent-primary) 0 0 0 2px; outline: none; }
+.datepick-trigger.is-error, .selectfield-trigger.is-error { box-shadow: var(--fg-danger) 0 0 0 2px; }
+.datepick-placeholder, .selectfield-placeholder { color: var(--fg-muted); }
+.datepick-pop, .selectfield-list {
+  position: absolute; left: 0; top: calc(100% + 8px); z-index: 40;
+  background: #1a1530; border-radius: var(--rad-md); padding: 10px;
+  box-shadow: var(--elev-ring), var(--elev-float-lg); min-width: 100%;
+}
+.datepick-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.datepick-month-btn { background: transparent; border: 0; color: var(--fg-primary); font: inherit; font-weight: 700; cursor: pointer; padding: 6px 8px; border-radius: 8px; }
+.datepick-month-btn:hover { background: rgba(255,255,255,0.08); }
+.datepick-nav { width: 32px; height: 32px; border-radius: 8px; border: 0; background: rgba(255,255,255,0.06); color: var(--fg-primary); font: inherit; cursor: pointer; }
+.datepick-nav:hover:not(:disabled) { background: rgba(255,255,255,0.14); }
+.datepick-nav:disabled { opacity: 0.35; cursor: default; }
+.datepick-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.datepick-dow span { text-align: center; font-size: 11px; color: var(--fg-muted); padding: 6px 0; font-weight: 600; }
+.datepick-day { min-height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--fg-primary); font: inherit; font-size: 13px; cursor: pointer; }
+.datepick-day:hover:not(:disabled):not(.is-selected) { background: rgba(255,255,255,0.08); }
+.datepick-day.is-selected { background: var(--bg-accent-primary); color: var(--fg-on-accent); font-weight: 700; }
+.datepick-day:disabled { color: rgba(255,255,255,0.22); cursor: default; }
+.datepick-years { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; max-height: 220px; overflow: auto; padding-right: 2px; }
+.datepick-year { min-height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--fg-primary); font: inherit; font-size: 13px; cursor: pointer; }
+.datepick-year:hover { background: rgba(255,255,255,0.08); }
+.datepick-year.is-selected { background: var(--bg-accent-primary); color: var(--fg-on-accent); font-weight: 700; }
+.selectfield-list { list-style: none; margin: 0; padding: 6px; max-height: 260px; overflow: auto; }
+.selectfield-option { width: 100%; text-align: left; border: 0; background: transparent; color: var(--fg-primary); font: inherit; font-size: var(--fs-md); padding: 10px 10px; border-radius: 8px; cursor: pointer; }
+.selectfield-option:hover { background: rgba(255,255,255,0.08); }
+.selectfield-option.is-selected { background: rgba(114,127,255,0.2); color: #dbe0ff; font-weight: 600; }
+.onboarding-form.panel { overflow: visible; }

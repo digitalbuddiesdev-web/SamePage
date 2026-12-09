@@ -68,6 +68,14 @@ export function ThreadScreen({ id }: { id: string }) {
           <ul className="chips">
             {person.interests.map((interest) => <li key={interest} className="chip">{interest}</li>)}
           </ul>
+          {person.photos && person.photos.length > 0 ? (
+            <div className="matched-photos-strip" aria-label={`${person.name}'s unlocked photos`}>
+              {person.photos.slice(0, 4).map((src, idx) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={`${src}-${idx}`} src={src} alt={`${person.name} photo ${idx + 1}`} />
+              ))}
+            </div>
+          ) : null}
         </div>
       </section>
       <section className="conversation-history">
@@ -83,7 +91,7 @@ export function ThreadScreen({ id }: { id: string }) {
         )}
       </section>
       {thread.blocked ? (
-        <p className="quiet">Blocked. The conversation is closed in this preview.</p>
+        <p className="quiet">Blocked. This conversation is closed.</p>
       ) : (
         <>
           <Composer id="thread-message" label="Message" value={draft} onChange={setDraft} onSubmit={send} error={error} />
@@ -97,7 +105,7 @@ export function ThreadScreen({ id }: { id: string }) {
       <dialog ref={dialogRef} className="dialog" aria-labelledby="block-title" onClose={() => setConfirming(false)}>
         <div className="stack">
           <h2 id="block-title">Block this match</h2>
-          <p>Blocking stops this conversation in the preview. You will not be able to send another message here.</p>
+          <p>Blocking stops this conversation permanently. You will not be able to send or receive messages here.</p>
           <div className="actions">
             <button className="btn" type="button" onClick={() => dialogRef.current?.close()}>
               Keep the match

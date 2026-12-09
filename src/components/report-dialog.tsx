@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useDialogOpen } from "@/components/use-dialog";
 import { reportReasons } from "@/lib/sample";
+import { SelectField } from "@/components/profile-form";
 import { useStore } from "@/lib/store";
 
 export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -46,17 +47,13 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
         <p>The conversation ends immediately and no name is revealed. A moderator sees the reason.</p>
         <div className="field">
           <label htmlFor="reason">Reason</label>
-          <select
+          <SelectField
             id="reason"
             value={reason}
-            onChange={(event) => setReason(event.target.value as (typeof reportReasons)[number])}
-          >
-            {reportReasons.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => setReason(v as (typeof reportReasons)[number])}
+            options={reportReasons}
+            placeholder="Choose a reason"
+          />
         </div>
         <div className="field">
           <label htmlFor="note">What happened</label>
