@@ -1,0 +1,12 @@
+node_modules
+.next
+.next-build
+out
+.taste-skill/inspect
+*.log
+.DS_Store
+.originkit/
+.env
+.env.*
+!.env.example
+supabase/.temp
