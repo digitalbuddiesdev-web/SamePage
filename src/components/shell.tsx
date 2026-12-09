@@ -83,6 +83,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const desktopLinks = [
     { href: "/", label: "Tonight", active: pathname === "/" },
+    { href: "/discover", label: "Discover", active: isCurrent(pathname, "/discover") },
     { href: "/wavelength", label: "Wavelength", active: isCurrent(pathname, "/wavelength") },
     { href: "/matches", label: "Matches", active: isCurrent(pathname, "/matches") },
     { href: "/safety", label: "Safety", active: isCurrent(pathname, "/safety") },
@@ -155,6 +156,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <div className="site-footer-col">
                     <span className="meta">RITUAL</span>
                     <Link href="/">Tonight</Link>
+                    <Link href="/discover">Discover Swipe</Link>
                     <Link href="/wavelength">Wavelength Deck</Link>
                     <Link href="/onboarding">Build Profile</Link>
                   </div>
@@ -165,8 +167,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     <Link href="/auth">Sign in</Link>
                   </div>
                   <div className="site-footer-col">
-                    <span className="meta">TRUST</span>
+                    <span className="meta">TRUST &amp; LEGAL</span>
                     <Link href="/safety">Safety &amp; Trust</Link>
+                    <Link href="/privacy">Privacy Policy</Link>
+                    <Link href="/terms">Terms of Service</Link>
                     <Link href="/admin">Moderation</Link>
                   </div>
                 </div>

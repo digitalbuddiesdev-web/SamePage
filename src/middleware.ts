@@ -17,7 +17,14 @@ export async function middleware(request: NextRequest) {
       },
     },
   });
-  await supabase.auth.getUser();
+  const { data } = await supabase.auth.getUser();
+
+  if (request.nextUrl.pathname.startsWith("/admin") && !data.user) {
+    const signIn = new URL("/auth", request.url);
+    signIn.searchParams.set("next", request.nextUrl.pathname);
+    return NextResponse.redirect(signIn);
+  }
+
   return response;
 }
 

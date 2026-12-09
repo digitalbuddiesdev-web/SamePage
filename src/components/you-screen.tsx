@@ -10,7 +10,7 @@ import type { Profile } from "@/lib/types";
 
 export function YouScreen() {
   const router = useRouter();
-  const { state, saveProfile, deletePreview } = useStore();
+  const { state, saveProfile, deleteMyAccount } = useStore();
   const [saved, setSaved] = useState(false);
   const hasProfile = state.profile !== null;
 
@@ -24,8 +24,9 @@ export function YouScreen() {
   }
 
   function remove() {
-    deletePreview();
-    router.replace("/onboarding");
+    void deleteMyAccount().then(() => {
+      router.replace("/onboarding");
+    });
   }
 
   if (!state.profile) return null;
@@ -38,7 +39,7 @@ export function YouScreen() {
         initial={state.profile}
         submitLabel="Save profile"
         onSave={onSave}
-        notice={saved ? "Saved in this browser." : null}
+        notice={saved ? "Saved." : null}
       />
       <section className="panel follow">
         <h2>Wavelength &amp; Safety</h2>
@@ -51,13 +52,13 @@ export function YouScreen() {
         </div>
       </section>
       <section className="panel follow">
-        <h2>This browser</h2>
+        <h2>Your data</h2>
         <p>Your profile, room history, and matches stay private to your account and this device. Press and hold to clear—release early to cancel.</p>
         <div className="actions">
           <HoldToConfirmButton
             size="md"
             variant="danger"
-            label="Hold to clear local data"
+            label="Hold to delete account & data"
             holdingLabel="Keep holding to clear…"
             confirmedLabel="Cleared"
             onConfirm={() => window.setTimeout(remove, 550)}
@@ -67,3 +68,4 @@ export function YouScreen() {
     </>
   );
 }
+

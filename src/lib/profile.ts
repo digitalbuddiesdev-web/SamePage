@@ -15,6 +15,7 @@ export type ProfileFormValues = {
   city: string;
   interests: string[];
   bio: string;
+  photos: string[];
 };
 
 export type FieldErrors = Partial<Record<keyof ProfileFormValues, string>>;
@@ -31,6 +32,7 @@ export const fieldOrder = [
   "city",
   "interests",
   "bio",
+  "photos",
 ] as const;
 
 export function emptyProfileForm(): ProfileFormValues {
@@ -46,6 +48,7 @@ export function emptyProfileForm(): ProfileFormValues {
     city: "",
     interests: [],
     bio: "",
+    photos: [],
   };
 }
 
@@ -62,6 +65,7 @@ export function profileToForm(profile: Profile): ProfileFormValues {
     city: profile.city,
     interests: [...profile.interests],
     bio: profile.bio,
+    photos: [...(profile.photos ?? [])],
   };
 }
 
@@ -99,6 +103,7 @@ const formSchema = z
     city: z.string(),
     interests: z.array(z.string()),
     bio: z.string(),
+    photos: z.array(z.string()).optional().default([]),
   })
   .superRefine((value, ctx) => {
     const email = value.email.trim();
@@ -185,6 +190,7 @@ const formSchema = z
       city: value.city,
       interests: interestOptions.filter((interest) => value.interests.includes(interest)),
       bio: value.bio.trim(),
+      photos: (value.photos ?? []).slice(0, 6),
     };
   });
 

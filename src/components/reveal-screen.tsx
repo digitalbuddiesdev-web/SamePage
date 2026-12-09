@@ -9,6 +9,7 @@ import { StatusPill } from "@/components/status-pill";
 import { VeilIndicator } from "@/components/veil-indicator";
 import { computeSharedSignals, getPartnerById } from "@/lib/sample";
 import { useStore } from "@/lib/store";
+import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 
 function initials(name: string) {
   return name
@@ -50,6 +51,33 @@ export function RevealScreen() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [choosing, vote]);
+
+  // Real-room: poll for reveal/match/close outcome after voting (covers the other person's decision).
+  useEffect(() => {
+    const roomId = state.night.roomId;
+    if (!roomId || state.demoMode || state.night.phase !== "reveal" || !state.night.yourVote) return;
+    const supabase = createSupabaseClient();
+    if (!supabase) return;
+    let active = true;
+    const check = async () => {
+      const { data } = await supabase.from("rooms").select("status,theme_title").eq("id", roomId).maybeSingle();
+      if (!active || !data) return;
+      if (data.status === "matched" || data.status === "closed") {
+        // ask server for authoritative outcome (also creates match row when mutual)
+        const { data: result } = await supabase.rpc("cast_vote", { p_room: roomId, p_choice: state.night.yourVote!, p_shared_signals: sharedSignals });
+        if (!active) return;
+        if (result === "matched") {
+          // reload page state via a simple navigation-safe refresh: set local state by reusing vote path
+          window.location.reload();
+        } else if (result === "closed") {
+          window.location.reload();
+        }
+      }
+    };
+    void check();
+    const id = window.setInterval(() => void check(), 2500);
+    return () => { active = false; window.clearInterval(id); };
+  }, [state.night.roomId, state.night.phase, state.night.yourVote, state.demoMode, sharedSignals]);
 
   if (!allowed) return null;
 
@@ -128,6 +156,10 @@ export function RevealScreen() {
 
       {phase === "closed" && !state.night.reported ? (
         <p className="lede">Thanks for showing up tonight. Neither person sees the other&apos;s individual choice—another room opens tomorrow at 9:00 PM IST.</p>
+      ) : null}
+
+      {state.night.yourVote && phase === "reveal" && !state.night.reported ? (
+        <p className="lede" aria-live="polite">Your choice is in. Waiting for the other person’s private decision…</p>
       ) : null}
 
       {choosing ? (

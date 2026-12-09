@@ -6116,6 +6116,461 @@ h1, h2, h3, .wordmark {
   }
 }
 
+/* 4-Photo Upload Grid in Profile Wizard */
+.wizard-photos-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wizard-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.wizard-photo-slot {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--rad-lg);
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: border-color 180ms ease, background 180ms ease;
+}
+
+.wizard-photo-slot.is-empty:hover {
+  border-color: var(--bg-accent-primary);
+  background: rgba(114, 127, 255, 0.08);
+}
+
+.wizard-photo-slot.is-empty input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.wizard-photo-slot.is-empty span {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--rad-pill);
+  display: grid;
+  place-items: center;
+  background: rgba(114, 127, 255, 0.2);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.wizard-photo-slot.is-empty small {
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.wizard-photo-slot.is-filled {
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.14);
+  cursor: default;
+}
+
+.wizard-photo-slot.is-filled img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wizard-photo-actions {
+  position: absolute;
+  inset: 6px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.wizard-photo-btn,
+.wizard-photo-main-tag {
+  pointer-events: auto;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--rad-pill);
+  border: 0;
+  background: rgba(7, 8, 15, 0.78);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+  backdrop-filter: blur(8px);
+}
+
+.wizard-photo-main-tag {
+  background: rgba(255, 127, 196, 0.85);
+  color: #0e111d;
+}
+
+.wizard-photo-btn.is-remove:hover {
+  background: rgba(255, 92, 122, 0.9);
+}
+
+/* Discover: Creative Veiled Tinder-Style Swiping System */
+.discover-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.discover-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.discover-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.discover-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  background: rgba(14, 17, 29, 0.84);
+  backdrop-filter: blur(20px);
+}
+
+.discover-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 0 24px;
+}
+
+.swipe-card {
+  width: min(440px, 100%);
+  padding: 0;
+  overflow: hidden;
+  background: rgba(14, 17, 29, 0.88);
+  backdrop-filter: blur(22px);
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+.swipe-card:active {
+  cursor: grabbing;
+}
+
+.swipe-photo-stage {
+  position: relative;
+  aspect-ratio: 4 / 4.4;
+  background: var(--bg-canvas);
+  overflow: hidden;
+}
+
+.swipe-photo-bars {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  z-index: 4;
+  display: grid;
+  grid-auto-flow: column;
+  gap: 5px;
+}
+
+.swipe-photo-bars span {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  transition: background 180ms ease;
+}
+
+.swipe-photo-bars span.is-active {
+  background: #ffffff;
+}
+
+.swipe-photo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: filter 280ms ease;
+  pointer-events: none;
+}
+
+.swipe-photo-gradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(7, 8, 15, 0.2) 0%, transparent 45%, rgba(14, 17, 29, 0.92) 100%);
+  pointer-events: none;
+}
+
+.swipe-tap-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 45%;
+  z-index: 3;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.swipe-tap-zone.is-prev { left: 0; }
+.swipe-tap-zone.is-next { right: 0; }
+
+.swipe-stamp {
+  position: absolute;
+  top: 40px;
+  z-index: 5;
+  padding: 6px 14px;
+  border-radius: var(--rad-md);
+  border: 2px solid currentColor;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+
+.swipe-stamp.is-like {
+  left: 18px;
+  color: #6ef7b2;
+  transform: rotate(-10deg);
+}
+
+.swipe-stamp.is-pass {
+  right: 18px;
+  color: #ff7a98;
+  transform: rotate(10deg);
+}
+
+.swipe-photo-badges {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.swipe-card-body {
+  padding: 18px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.swipe-card-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.swipe-card-title h2 {
+  font-size: 1.45rem;
+  color: #ffffff;
+}
+
+.swipe-resonance-badge {
+  padding: 5px 10px;
+  border-radius: var(--rad-pill);
+  background: rgba(114, 127, 255, 0.2);
+  color: #dfe3ff;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  flex: none;
+}
+
+.swipe-card-bio {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #e2e6f3;
+}
+
+.swipe-card-daily {
+  padding: 10px 12px;
+  border-radius: var(--rad-md);
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: var(--elev-ring);
+}
+
+.swipe-card-daily small {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--bg-accent-primary);
+}
+
+.swipe-card-daily p {
+  margin-top: 3px;
+  font-size: 13.5px;
+  color: var(--fg-secondary);
+}
+
+.swipe-spark-note {
+  width: min(440px, 100%);
+}
+
+.swipe-spark-note input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: var(--rad-pill);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(14, 17, 29, 0.8);
+  color: var(--fg-primary);
+  font-size: 13.5px;
+}
+
+.swipe-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.swipe-action-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(14, 17, 29, 0.86);
+  color: #ffffff;
+  font-size: 20px;
+  display: grid;
+  place-items: center;
+  box-shadow: var(--elev-float-sm);
+  transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.swipe-action-btn:hover:not(:disabled) {
+  transform: translateY(-3px) scale(1.06);
+}
+
+.swipe-action-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.swipe-action-btn.is-rewind {
+  width: 46px;
+  height: 46px;
+  font-size: 17px;
+}
+
+.swipe-action-btn.is-pass {
+  color: #ff7a98;
+  border-color: rgba(255, 122, 152, 0.35);
+}
+
+.swipe-action-btn.is-super {
+  width: 48px;
+  height: 48px;
+  color: #9fa8ff;
+  border-color: rgba(114, 127, 255, 0.48);
+}
+
+.swipe-action-btn.is-like {
+  color: #6ef7b2;
+  border-color: rgba(110, 247, 178, 0.42);
+}
+
+.swipe-empty {
+  width: min(440px, 100%);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 36px 24px;
+}
+
+.swipe-match-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(7, 8, 15, 0.8);
+  backdrop-filter: blur(12px);
+}
+
+.swipe-match-card {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.swipe-match-photos {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 6px 0;
+}
+
+.swipe-match-photos img {
+  width: 84px;
+  height: 84px;
+  border-radius: 999px;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px rgba(255, 127, 196, 0.6);
+}
+
+.swipe-match-spark {
+  font-size: 22px;
+  color: var(--bg-accent-secondary);
+}
+
+.legal-page {
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.legal-sections {
+  display: grid;
+  gap: 16px;
+  margin: 8px 0;
+}
+
+.legal-sections h2 {
+  font-size: 1.15rem;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+@media (max-width: 760px) {
+  .discover-filters {
+    grid-template-columns: 1fr;
+  }
+  .wizard-photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
   .wave-header-card {
     flex-direction: column;

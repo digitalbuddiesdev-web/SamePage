@@ -54,7 +54,7 @@ function ArrowIcon() {
 export function TonightScreen() {
   const router = useRouter();
   const door = useServerDoor();
-  const { state, joinQueue, resetNight, setDoorOverride } = useStore();
+  const { state, joinQueue, resetNight, setDoorOverride, setDemoMode, saveProfile } = useStore();
   const { profile, night, doorOverride } = state;
   const [selectedMode, setSelectedMode] = useState<RoomMode>(night.mode ?? "text");
   const [revealStage, setRevealStage] = useState<"logo" | "expand" | "ready">("logo");
@@ -62,7 +62,7 @@ export function TonightScreen() {
 
   const phase = night.phase;
   const activePartner = getPartnerById(night.partnerId);
-  const doorOpen = door.open || doorOverride === "open";
+  const doorOpen = state.demoMode || door.open || doorOverride === "open";
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -106,8 +106,26 @@ export function TonightScreen() {
 
   function enter() {
     if (!profile) {
-      router.push(`/onboarding?next=waiting&mode=${selectedMode}`);
-      return;
+      if (state.demoMode) {
+        saveProfile({
+          name: "Demo Guest",
+          email: "",
+          dateOfBirth: "1998-06-15",
+          gender: "Woman",
+          seeking: ["Man", "Woman", "Nonbinary"],
+          ageMin: 21,
+          ageMax: 40,
+          intention: "Friendship first",
+          city: "Bengaluru",
+          interests: ["Coffee", "Music", "Travel"],
+          bio: "Here to see how Same Page feels.",
+          photos: [],
+          wavelength: { deck: {}, scenarios: {}, dailyQuestion: "" },
+        });
+      } else {
+        router.push(`/onboarding?next=waiting&mode=${selectedMode}`);
+        return;
+      }
     }
     joinQueue(selectedMode);
     router.push("/waiting");
@@ -163,6 +181,7 @@ export function TonightScreen() {
                 Anonymous text or veiled video at 9:00 PM IST. Names and profiles unlock only{" "}
                 <span className="hero-highlight-underline">when you both say yes.</span>
               </p>
+              {state.demoMode ? <p className="phase-note">Demo mode is on — the room uses a stand-in persona for showcase.</p> : null}
               {phase === "waiting" ? <p className="phase-note" aria-live="polite">You’re in the queue.</p> : null}
               {phase === "room" ? <p className="phase-note">Your seven-minute room is live.</p> : null}
               {phase === "reveal" ? <p className="phase-note">Your private decision is ready.</p> : null}
@@ -197,6 +216,18 @@ export function TonightScreen() {
                   ariaLabel="Simulate 9 PM door open"
                   onIcon="✦"
                   offIcon="•"
+                />
+              </label>
+              <label className="switch-row-label" htmlFor="demo-mode-switch">
+                <span>{state.demoMode ? "Demo mode on" : "Demo mode"}</span>
+                <AnimatedSwitch
+                  id="demo-mode-switch"
+                  size="sm"
+                  checked={state.demoMode}
+                  onCheckedChange={setDemoMode}
+                  ariaLabel="Enable demo mode"
+                  onIcon="?"
+                  offIcon=""
                 />
               </label>
             </aside>
@@ -316,3 +347,5 @@ function ProfileCard({ profile }: { profile: Profile }) {
     </section>
   );
 }
+
+

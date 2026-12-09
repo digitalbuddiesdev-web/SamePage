@@ -2,17 +2,23 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 export default function AuthPage() {
+  const searchParams = useSearchParams();
+  const next = searchParams.get("next");
+  const callbackError = searchParams.get("error");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(callbackError ? "Sign-in link was invalid or expired. Please try again." : null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(null); setMessage(null);
     const supabase = createClient();
     if (!supabase) { setError("Authentication is not configured for this environment."); return; }
-    const { error: signInError } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: `${window.location.origin}/auth/callback` } });
+    const redirectTo = new URL("/auth/callback", window.location.origin);
+    if (next && next.startsWith("/") && !next.startsWith("//")) redirectTo.searchParams.set("next", next);
+    const { error: signInError } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: redirectTo.toString() } });
     if (signInError) setError(signInError.message); else setMessage("Check your inbox for a secure sign-in link.");
   }
   return (

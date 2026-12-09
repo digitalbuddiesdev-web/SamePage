@@ -67,6 +67,7 @@ const emptyState: PreviewState = {
   history: [],
   reports: [],
   doorOverride: "auto",
+  demoMode: false,
 };
 
 type Store = {
@@ -78,6 +79,7 @@ type Store = {
   setScenarioAnswer: (cardId: string, option: string) => void;
   setDailyQuestion: (answer: string) => void;
   setDoorOverride: (mode: "auto" | "open") => void;
+  setDemoMode: (on: boolean) => void;
   setRoomMode: (mode: RoomMode) => void;
   joinQueue: (mode?: RoomMode) => void;
   skipStranger: () => void;
@@ -91,8 +93,10 @@ type Store = {
   sendThreadMessage: (partnerId: string, text: string) => void;
   blockPartner: (partnerId: string) => void;
   reportAndLeave: (reason: string, note: string) => void;
+  swipeAction: (partnerId: string, action: "like" | "super" | "pass", note?: string) => { matched: boolean };
   resetNight: () => void;
   deletePreview: () => void;
+  deleteMyAccount: () => Promise<void>;
 };
 
 const StoreContext = createContext<Store | null>(null);
@@ -141,6 +145,7 @@ function migrateLegacy(raw: string): PreviewState | null {
       history: [],
       reports: [],
       doorOverride: "auto",
+      demoMode: false,
     };
   } catch {
     return null;
@@ -201,6 +206,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           city: profile.city,
           interests: profile.interests,
           bio: profile.bio,
+          photos: Array.isArray((profile as Record<string, unknown>).photos) ? (((profile as Record<string, unknown>).photos as string[])) : [],
           wavelength: profile.wavelength ?? emptyWavelength(),
         },
       }));
@@ -259,6 +265,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         city: profile.city,
         interests: profile.interests,
         bio: profile.bio,
+        photos: (profile.photos ?? []).filter((p) => p.startsWith("http")),
         wavelength: profile.wavelength ?? emptyWavelength(),
       });
     });
@@ -325,6 +332,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState((current) => ({ ...current, doorOverride: mode }));
   }, []);
 
+  const setDemoMode = useCallback((on: boolean) => {
+    setState((current) => ({ ...current, demoMode: on }));
+  }, []);
+
   const setRoomMode = useCallback((mode: RoomMode) => {
     setState((current) => ({
       ...current,
@@ -333,7 +344,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const joinQueue = useCallback((mode?: RoomMode) => {
+    let demo = false;
     setState((current) => {
+      demo = current.demoMode;
       const existingIds = current.matches.map((m) => m.partnerId);
       const chosen = pickPartner(current.profile, current.wavelength, existingIds);
       const nextMode = mode ?? current.night.mode ?? "text";
@@ -345,19 +358,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         },
       };
     });
+    if (demo) return;
     const supabase = createSupabaseClient();
     if (!supabase) return;
     void supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) return;
       const { data: roomId, error } = await supabase.rpc("join_queue", { p_theme: themedNights[0].title });
       if (error) return;
-      if (roomId) setState((current) => ({ ...current, night: { ...current.night, roomId: roomId as string } }));
+      if (roomId) setState((current) => (current.night.phase === "waiting" ? { ...current, night: { ...current.night, roomId: roomId as string } } : current));
     });
   }, []);
 
   const skipStranger = useCallback(() => {
     setPartnerTyping(false);
+    let demo = false;
     setState((current) => {
+      demo = current.demoMode;
       const excludeIds = [current.night.partnerId, ...current.matches.map((m) => m.partnerId)];
       const chosen = pickPartner(current.profile, current.wavelength, excludeIds);
       const nextMode = current.night.mode ?? "text";
@@ -369,44 +385,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         },
       };
     });
+    if (demo) return;
+    const supabase = createSupabaseClient();
+    if (supabase) void supabase.rpc("leave_queue");
   }, []);
 
   const leaveQueue = useCallback(() => {
-    setState((current) => ({ ...current, night: { ...current.night, phase: "idle" } }));
+    let demo = false;
+    setState((current) => { demo = current.demoMode; return { ...current, night: { ...current.night, phase: "idle" } }; });
+    if (demo) return;
     const supabase = createSupabaseClient();
     if (supabase) void supabase.rpc("leave_queue");
   }, []);
 
   const beginRoom = useCallback(() => {
     let roomPartnerId = "kabir-sethi";
-    let roomThemeTitle = "The 9 PM Room";
     let existingRoomId: string | undefined;
+    let demo = false;
 
     setState((current) => {
       if (current.night.phase !== "waiting") return current;
+      demo = current.demoMode;
       roomPartnerId = current.night.partnerId;
-      roomThemeTitle = current.night.themeTitle;
       existingRoomId = current.night.roomId;
-      const persona = getPartnerById(roomPartnerId);
-      const opening: ChatMessage = {
-        id: "opening",
-        from: "them",
-        text: persona.openingLine,
-        at: Date.now(),
-      };
-      return {
-        ...current,
-        night: {
-          ...current.night,
-          phase: "room",
-          startedAt: Date.now(),
-          ended: false,
-          messages: [opening],
-          yourVote: null,
-          reported: false,
-        },
-      };
+      if (demo) {
+        const persona = getPartnerById(roomPartnerId);
+        const opening: ChatMessage = { id: "opening", from: "them", text: persona.openingLine, at: Date.now() };
+        return { ...current, night: { ...current.night, phase: "room", roomId: undefined, startedAt: Date.now(), ended: false, messages: [opening], yourVote: null, reported: false } };
+      }
+      return current; // real mode: room will load from Supabase when matched
     });
+    if (demo) return;
     const supabase = createSupabaseClient();
     if (!supabase) return;
     void supabase.auth.getUser().then(async ({ data }) => {
@@ -415,15 +424,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!current.session) return;
       let roomId = existingRoomId;
       if (!roomId) {
-        const persona = getPartnerById(roomPartnerId);
-        const { data: createdRoom } = await supabase.rpc("start_persona_room", { p_persona_id: persona.id, p_theme: roomThemeTitle, p_opening: persona.openingLine });
-        if (!createdRoom) return;
-        roomId = createdRoom as string;
+        // check if we were already paired into a real room
+        const { data: found } = await supabase.from("rooms").select("id").in("status", ["active", "reveal"]).or(`user_a.eq.${data.user.id},user_b.eq.${data.user.id}`).order("started_at", { ascending: false }).limit(1).maybeSingle();
+        roomId = (found?.id as string | undefined) ?? undefined;
       }
+      if (!roomId) return; // still waiting for a real match
       const { data: room } = await supabase.from("rooms").select("id,status,started_at,ends_at,persona_id,persona_agrees,theme_title").eq("id", roomId).maybeSingle();
       if (!room) return;
       const { data: messages } = await supabase.from("room_messages").select("id,sender_id,sender_kind,body,created_at").eq("room_id", roomId).order("created_at", { ascending: true });
-      setState((snapshot) => ({ ...snapshot, night: { ...snapshot.night, phase: "room", roomId, startedAt: Date.parse(room.started_at), themeTitle: room.theme_title, partnerAgrees: room.persona_agrees, messages: (messages ?? []).map((message) => ({ id: message.id, from: message.sender_kind === "user" && message.sender_id === data.user!.id ? "you" : "them", text: message.body, at: Date.parse(message.created_at) })) } }));
+      setState((snapshot) => (snapshot.demoMode ? snapshot : { ...snapshot, night: { ...snapshot.night, phase: room.status === "reveal" ? "reveal" : "room", roomId, startedAt: Date.parse(room.started_at), themeTitle: room.theme_title, partnerAgrees: room.persona_agrees, messages: (messages ?? []).map((message) => ({ id: message.id, from: message.sender_kind === "user" && message.sender_id === data.user!.id ? "you" : "them", text: message.body, at: Date.parse(message.created_at) })) } }));
     });
   }, []);
 
@@ -500,6 +509,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       let snapshotRepliesSent = 0;
       let snapshotRoomId: string | undefined;
       let shouldReply = false;
+      let demo = false;
 
       setState((current) => {
         if (current.night.phase !== "room" || current.night.ended) return current;
@@ -507,6 +517,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         snapshotRepliesSent = current.night.repliesSent;
         snapshotRoomId = current.night.roomId;
         shouldReply = true;
+        demo = current.demoMode;
+        // Real (non-demo) room messages come back via realtime; avoid duplicate optimistic+DB copies.
+        if (!demo && current.night.roomId) return current;
         return {
           ...current,
           night: {
@@ -517,7 +530,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
 
       const supabase = createSupabaseClient();
-      if (snapshotRoomId && supabase) {
+      if (!demo && snapshotRoomId && supabase) {
         void supabase.rpc("send_room_message", { p_room: snapshotRoomId, p_body: trimmed });
       } else if (shouldReply) {
         void triggerPartnerReply(snapshotPartnerId, trimmed, snapshotRepliesSent, "room");
@@ -529,13 +542,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const endRoom = useCallback(() => {
     setPartnerTyping(false);
     let roomId: string | undefined;
+    let demo = false;
     setState((current) => {
       if (current.night.phase !== "room") return current;
       roomId = current.night.roomId;
+      demo = current.demoMode || !current.night.roomId;
       return { ...current, night: { ...current.night, phase: "reveal", ended: true } };
     });
     const supabase = createSupabaseClient();
-    if (supabase && roomId) void supabase.rpc("end_room", { p_room: roomId });
+    if (!demo && supabase && roomId) void supabase.rpc("end_room", { p_room: roomId });
   }, []);
 
   const setPartnerAgrees = useCallback((agrees: boolean) => {
@@ -550,51 +565,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const vote = useCallback((choice: Vote) => {
     let roomId: string | undefined;
+    let demo = false;
+    let sharedSignals: string[] = [];
     setState((current) => {
       if (current.night.phase !== "reveal" || current.night.yourVote) return current;
       roomId = current.night.roomId;
-      const mutual = choice === "yes" && current.night.partnerAgrees;
+      demo = current.demoMode || !current.night.roomId;
       const persona = getPartnerById(current.night.partnerId);
-      const sharedSignals = computeSharedSignals(current.profile, current.wavelength, persona);
-
+      sharedSignals = computeSharedSignals(current.profile, current.wavelength, persona);
+      if (!demo) {
+        // Real room: record vote locally as pending; server decides mutual outcome.
+        return { ...current, night: { ...current.night, yourVote: choice } };
+      }
+      const mutual = choice === "yes" && current.night.partnerAgrees;
       const newMatch: MatchThread | null = mutual
-        ? {
-            partnerId: persona.id,
-            matchedAt: Date.now(),
-            themeTitle: current.night.themeTitle,
-            sharedSignals,
-            messages: current.night.messages.map((m) => ({ ...m })),
-            blocked: false,
-          }
+        ? { partnerId: persona.id, matchedAt: Date.now(), themeTitle: current.night.themeTitle, sharedSignals, messages: current.night.messages.map((m) => ({ ...m })), blocked: false }
         : null;
-
-      const updatedMatches = newMatch
-        ? [newMatch, ...current.matches.filter((m) => m.partnerId !== newMatch.partnerId)]
-        : current.matches;
-
-      const record: NightRecord = {
-        id: `night-${Date.now()}`,
-        dateLabel: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
-        themeTitle: current.night.themeTitle,
-        outcome: mutual ? "matched" : "closed",
-        partnerName: mutual ? persona.name : undefined,
-        messageCount: current.night.messages.length,
-      };
-
-      return {
-        ...current,
-        night: {
-          ...current.night,
-          yourVote: choice,
-          phase: mutual ? "matched" : "closed",
-        },
-        matches: updatedMatches,
-        history: [record, ...current.history].slice(0, 12),
-      };
+      const updatedMatches = newMatch ? [newMatch, ...current.matches.filter((m) => m.partnerId !== newMatch.partnerId)] : current.matches;
+      const record: NightRecord = { id: `night-${Date.now()}`, dateLabel: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short" }), themeTitle: current.night.themeTitle, outcome: mutual ? "matched" : "closed", partnerName: mutual ? persona.name : undefined, messageCount: current.night.messages.length };
+      return { ...current, night: { ...current.night, yourVote: choice, phase: mutual ? "matched" : "closed" }, matches: updatedMatches, history: [record, ...current.history].slice(0, 12) };
     });
     const supabase = createSupabaseClient();
-    if (supabase && roomId) {
-      void supabase.rpc("cast_vote", { p_room: roomId, p_choice: choice, p_shared_signals: [] });
+    if (!demo && supabase && roomId) {
+      void supabase.rpc("cast_vote", { p_room: roomId, p_choice: choice, p_shared_signals: sharedSignals }).then(({ data }) => {
+        const result = typeof data === "string" ? data : null;
+        if (result === "matched") {
+          setState((current) => {
+            if (current.night.roomId !== roomId) return current;
+            const persona = getPartnerById(current.night.partnerId);
+            const match: MatchThread = { matchId: undefined, partnerId: persona.id, matchedAt: Date.now(), themeTitle: current.night.themeTitle, sharedSignals, messages: current.night.messages.map((m) => ({ ...m })), blocked: false };
+            return { ...current, night: { ...current.night, phase: "matched" }, matches: [match, ...current.matches.filter((m) => m.partnerId !== persona.id)] };
+          });
+        } else if (result === "closed") {
+          setState((current) => (current.night.roomId === roomId ? { ...current, night: { ...current.night, phase: "closed" } } : current));
+        }
+        // "pending" means waiting for the other person; keep reveal state.
+      });
     }
   }, []);
 
@@ -711,6 +717,62 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(legacyStorageKey);
   }, []);
 
+  const swipeAction = useCallback(
+    (partnerId: string, action: "like" | "super" | "pass", note = ""): { matched: boolean } => {
+      const supabase = createSupabaseClient();
+      if (supabase) {
+        void supabase.rpc("record_swipe", {
+          p_target_id: partnerId,
+          p_action: action,
+          p_note: note.trim(),
+        });
+      }
+
+      if (action === "pass") {
+        return { matched: false };
+      }
+
+      const persona = getPartnerById(partnerId);
+      const willMatch = action === "super" || partnerId === "ananya-rao" || partnerId === "kabir-sethi";
+
+      if (willMatch) {
+        setState((current) => {
+          if (current.matches.some((m) => m.partnerId === partnerId)) {
+            return current;
+          }
+          const sharedSignals = computeSharedSignals(current.profile, current.wavelength, persona);
+          const introMsg: ChatMessage[] = note.trim()
+            ? [{ id: `thread-note-${Date.now()}`, from: "you", text: note.trim(), at: Date.now() }]
+            : [];
+          const nextMatch: MatchThread = {
+            partnerId,
+            matchedAt: Date.now(),
+            themeTitle: action === "super" ? "Super Spark Reveal" : "Wavelength Swipe Match",
+            sharedSignals,
+            messages: introMsg,
+            blocked: false,
+          };
+          return {
+            ...current,
+            matches: [nextMatch, ...current.matches],
+          };
+        });
+      }
+
+      return { matched: willMatch };
+    },
+    []
+  );
+
+  const deleteMyAccount = useCallback(async () => {
+    const supabase = createSupabaseClient();
+    if (supabase) {
+      await supabase.rpc("delete_my_account");
+      await supabase.auth.signOut();
+    }
+    deletePreview();
+  }, [deletePreview]);
+
   const value = useMemo(
     () => ({
       ready,
@@ -721,6 +783,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setScenarioAnswer,
       setDailyQuestion,
       setDoorOverride,
+      setDemoMode,
       setRoomMode,
       joinQueue,
       skipStranger,
@@ -734,34 +797,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       sendThreadMessage,
       blockPartner,
       reportAndLeave,
+      swipeAction,
       resetNight,
       deletePreview,
+      deleteMyAccount,
     }),
-    [
-      ready,
-      state,
-      partnerTyping,
-      saveProfile,
-      setDeckAnswer,
-      setScenarioAnswer,
-      setDailyQuestion,
-      setDoorOverride,
-      setRoomMode,
-      joinQueue,
-      skipStranger,
-      leaveQueue,
-      beginRoom,
-      sendRoomMessage,
-      endRoom,
-      setPartnerAgrees,
-      vote,
-      decideAgain,
-      sendThreadMessage,
-      blockPartner,
-      reportAndLeave,
-      resetNight,
-      deletePreview,
-    ],
+    [ready, state, partnerTyping, saveProfile, setDeckAnswer, setScenarioAnswer, setDailyQuestion, setDoorOverride, setDemoMode, setRoomMode, joinQueue, skipStranger, leaveQueue, beginRoom, sendRoomMessage, endRoom, setPartnerAgrees, vote, decideAgain, sendThreadMessage, blockPartner, reportAndLeave, swipeAction, resetNight, deletePreview, deleteMyAccount],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -777,3 +818,15 @@ export function remainingMs(startedAt: number | null, ended: boolean, now: numbe
   if (ended || startedAt === null) return ended ? 0 : roomMs;
   return Math.max(0, roomMs - (now - startedAt));
 }
+
+
+
+
+
+
+
+
+
+
+
+

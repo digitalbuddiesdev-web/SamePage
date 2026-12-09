@@ -14,6 +14,15 @@ export function AdminScreen() {
   const [filter, setFilter] = useState<"all" | "active" | "blocked">("all");
   const activePartner = getPartnerById(state.night.partnerId);
 
+  async function resolveReport(id: string) {
+    const supabase = createSupabaseClient();
+    if (!supabase) return;
+    const { error } = await supabase.rpc("resolve_report", { p_report_id: id });
+    if (error) { setAdminError("Could not resolve report (admin access required)."); return; }
+    setRemoteReports((current) => (current ?? []).filter((r) => r.id !== id));
+    setOverview((current) => current ? { ...current, open_reports: Math.max(0, (current.open_reports ?? 1) - 1) } : current);
+  }
+
   useEffect(() => {
     const supabase = createSupabaseClient();
     if (!supabase) return;
@@ -125,21 +134,23 @@ export function AdminScreen() {
                 <th>Phase</th>
                 <th>Reason</th>
                 <th>Audit Note</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {(remoteReports ?? state.reports).length === 0 ? (
                 <tr>
-                  <td colSpan={5}>No reports recorded in this session.</td>
+                  <td colSpan={6}>No reports recorded in this session.</td>
                 </tr>
               ) : (
                 (remoteReports ?? state.reports).map((report) => (
-                  <tr key={report.id}>
-                    <td>{report.id}</td>
-                    <td>{new Date("created_at" in report ? report.created_at : report.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</td>
-                    <td>{report.phase}</td>
-                    <td>{report.reason}</td>
-                    <td>{report.note || "—"}</td>
+                  <tr key={String((report as { id: string }).id)}>
+                    <td>{String((report as { id: string }).id).slice(0, 8)}</td>
+                    <td>{new Date("created_at" in report ? (report as { created_at: string }).created_at : (report as { at: number }).at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</td>
+                    <td>{String((report as { phase: string }).phase)}</td>
+                    <td>{String((report as { reason: string }).reason)}</td>
+                    <td>{(report as { note?: string }).note || "-"}</td>
+                    <td>{"created_at" in report ? <button type="button" className="btn-ghost" onClick={() => void resolveReport(String((report as { id: string }).id))}>Resolve</button> : "-"}</td>
                   </tr>
                 ))
               )}

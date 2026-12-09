@@ -201,6 +201,12 @@ export const partners: PartnerPersona[] = [
     intention: "Something serious",
     interests: ["Night walks", "Old film songs", "Cooking", "Coffee"],
     bio: "I stay for the second half of a conversation. The first half is usually manners.",
+    photos: [
+      "/art/character-male.jpg",
+      "/art/human-room-duo.jpg",
+      "/art/human-wavelength.jpg",
+      "/images/night-ritual.webp",
+    ],
     openingLine: "I'm here. We can talk without names until the end.",
     replies: [
       "What made you come in tonight, honestly?",
@@ -231,6 +237,12 @@ export const partners: PartnerPersona[] = [
     intention: "Something serious",
     interests: ["Books", "Coffee", "Museums", "Night walks"],
     bio: "Architect by daylight, over-thinker of good playlists by night. Looking for unhurried company.",
+    photos: [
+      "/art/character-female.jpg",
+      "/art/human-wavelength.jpg",
+      "/art/human-room-duo.jpg",
+      "/images/match-spark.webp",
+    ],
     openingLine: "Glad we both made the 9 PM window. How was your day?",
     replies: [
       "That's a surprisingly honest answer for minute one.",
@@ -261,6 +273,12 @@ export const partners: PartnerPersona[] = [
     intention: "Open to either",
     interests: ["Live music", "Street food", "Photography", "Poetry"],
     bio: "I shoot 35mm on weekends and still believe in showing up on time.",
+    photos: [
+      "/art/human-wavelength.jpg",
+      "/art/character-male.jpg",
+      "/images/night-ritual.webp",
+      "/art/human-room-duo.jpg",
+    ],
     openingLine: "Evening. Seven minutes on the clock—no small talk required.",
     replies: [
       "Wait, I love that. What got you into it?",
@@ -291,6 +309,12 @@ export const partners: PartnerPersona[] = [
     intention: "Friendship first",
     interests: ["Trekking", "Poetry", "Cooking", "Live music"],
     bio: "Collected too many half-read novels and spice jars. Big fan of long train journeys.",
+    photos: [
+      "/art/character-female.jpg",
+      "/images/match-spark.webp",
+      "/art/human-wavelength.jpg",
+      "/art/human-room-duo.jpg",
+    ],
     openingLine: "Hey—nice to meet your words before your face.",
     replies: [
       "Same here. It's weirdly calming not knowing who's on the other side yet.",

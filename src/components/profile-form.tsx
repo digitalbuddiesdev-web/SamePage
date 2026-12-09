@@ -12,17 +12,47 @@ import {
   type FieldErrors,
   type ProfileFormValues,
 } from "@/lib/profile";
+import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
 
 function toggle(list: string[], value: string) {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
 
+async function compressPhoto(file: File): Promise<Blob> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(file);
+  });
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onerror = () => reject(new Error("Invalid image"));
+    image.onload = () => resolve(image);
+    image.src = dataUrl;
+  });
+  const maxSide = 960;
+  const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Could not process image");
+  ctx.drawImage(img, 0, 0, w, h);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.78));
+  if (blob) return blob;
+  // fallback for browsers without webp toBlob
+  return await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not encode image"))), "image/jpeg", 0.8));
+}
+
 const STEP_LABELS = [
   { title: "Essentials", sub: "Age & private name" },
   { title: "Who you seek", sub: "Gender & age range" },
   { title: "City & interests", sub: "Location & sparks" },
-  { title: "Bio & preview", sub: "What reveal unlocks" },
+  { title: "Photos & preview", sub: "4+ veiled photos & bio" },
 ] as const;
 
 const BIO_STARTERS = [
@@ -48,6 +78,42 @@ export function ProfileForm({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+
+  async function handlePhotoFiles(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    setUploadingPhotos(true);
+    try {
+      const remaining = Math.max(0, 6 - values.photos.length);
+      const picked = Array.from(fileList).slice(0, remaining);
+      const compressed = await Promise.all(picked.map((f) => compressPhoto(f)));
+      const toDataUrl = (b: Blob) => new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(b); });
+      const supabase = createSupabaseClient();
+      let urls: string[];
+      if (supabase) {
+        const { data: auth } = await supabase.auth.getUser();
+        const userId = auth.user?.id;
+        if (userId) {
+          urls = await Promise.all(
+            compressed.map(async (blob) => {
+              const ext = blob.type === "image/webp" ? "webp" : "jpg";
+              const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+              const { error } = await supabase.storage.from("profile-photos").upload(path, blob, { contentType: blob.type, upsert: false });
+              if (error) return toDataUrl(blob); // fallback: keep local preview
+              return supabase.storage.from("profile-photos").getPublicUrl(path).data.publicUrl;
+            })
+          );
+        } else {
+          urls = await Promise.all(compressed.map(toDataUrl));
+        }
+      } else {
+        urls = await Promise.all(compressed.map(toDataUrl));
+      }
+      update("photos", [...values.photos, ...urls].slice(0, 6));
+    } finally {
+      setUploadingPhotos(false);
+    }
+  }
 
   function update<K extends keyof ProfileFormValues>(key: K, value: ProfileFormValues[K]) {
     setValues((current) => ({ ...current, [key]: value }));
@@ -360,6 +426,83 @@ export function ProfileForm({
 
             {step === 3 ? (
               <>
+                <div className="wizard-photos-section">
+                  <div className="wizard-preview-top">
+                    <div>
+                      <span className="meta">YOUR PHOTOS · {values.photos.length}/6</span>
+                      <p className="hint">
+                        Upload at least 4 photos (up to 6). They stay blurred behind the veil until a mutual Yes.
+                      </p>
+                    </div>
+                    <span className="status-pill" data-tone={values.photos.length >= 4 ? "rose" : undefined}>
+                      <span className="status-pill-dot" aria-hidden="true" />
+                      {values.photos.length >= 4 ? "4+ ready" : `${Math.max(0, 4 - values.photos.length)} more recommended`}
+                    </span>
+                  </div>
+
+                  <div className="wizard-photo-grid">
+                    {Array.from({ length: 6 }, (_, idx) => {
+                      const photo = values.photos[idx];
+                      if (photo) {
+                        return (
+                          <div key={`photo-${idx}`} className="wizard-photo-slot is-filled">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={photo} alt={`Uploaded photo ${idx + 1}`} />
+                            <div className="wizard-photo-actions">
+                              {idx > 0 ? (
+                                <button
+                                  type="button"
+                                  className="wizard-photo-btn"
+                                  title="Make main photo"
+                                  onClick={() => {
+                                    const next = [...values.photos];
+                                    const [moved] = next.splice(idx, 1);
+                                    next.unshift(moved);
+                                    update("photos", next);
+                                  }}
+                                >
+                                  ★
+                                </button>
+                              ) : (
+                                <span className="wizard-photo-main-tag">Main</span>
+                              )}
+                              <button
+                                type="button"
+                                className="wizard-photo-btn is-remove"
+                                title="Remove photo"
+                                onClick={() =>
+                                  update(
+                                    "photos",
+                                    values.photos.filter((_, i) => i !== idx)
+                                  )
+                                }
+                              >
+                                ×
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      }
+                      return (
+                        <label key={`slot-${idx}`} className="wizard-photo-slot is-empty">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            disabled={uploadingPhotos}
+                            onChange={(e) => {
+                              void handlePhotoFiles(e.target.files);
+                              e.target.value = "";
+                            }}
+                          />
+                          <span>{uploadingPhotos ? "…" : "+"}</span>
+                          <small>{idx < 4 ? `Photo ${idx + 1}` : "Optional"}</small>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <Field
                   id="bio"
                   label={`Short note (${values.bio.length}/400)`}

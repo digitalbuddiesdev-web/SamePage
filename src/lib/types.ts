@@ -22,6 +22,7 @@ export type Profile = {
   city: string;
   interests: string[];
   bio: string;
+  photos?: string[];
   wavelength?: WavelengthAnswers;
 };
 
@@ -35,6 +36,7 @@ export type PartnerPersona = {
   intention: Intention;
   interests: string[];
   bio: string;
+  photos?: string[];
   openingLine: string;
   replies: string[];
   deckAnswers: Record<string, string>;
@@ -103,4 +105,6 @@ export type PreviewState = {
   history: NightRecord[];
   reports: ModerationReport[];
   doorOverride: "auto" | "open";
+  demoMode: boolean;
 };
+
