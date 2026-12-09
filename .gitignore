@@ -1,12 +1,25 @@
-node_modules
-.next
-.next-build
-out
-.taste-skill/inspect
+# Dependencies & Next.js build outputs
+node_modules/
+.next/
+.next-build/
+out/
+*.tsbuildinfo
+
+# Logs & OS artifacts
 *.log
 .DS_Store
-.originkit/
+Thumbs.db
+
+# Environment & local Supabase state
 .env
 .env.*
 !.env.example
-supabase/.temp
+supabase/.temp/
+
+# Internal design tooling, showcase exports & unused demo assets
+.impeccable/
+.taste-skill/
+.originkit/
+client-screenshots/
+Same-Page-Client-UI-Showcase.pdf
+public/originkit/hero-03/
