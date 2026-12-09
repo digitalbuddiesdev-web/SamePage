@@ -4,14 +4,17 @@ import { useEffect, useRef } from "react";
 import type { ChatMessage } from "@/lib/types";
 
 export function Transcript({ messages, typing = false }: { messages: ChatMessage[]; typing?: boolean }) {
-  const endRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "nearest" });
+    const el = boxRef.current;
+    if (!el) return;
+    if (messages.length <= 1 && !typing) return;
+    el.scrollTop = el.scrollHeight;
   }, [messages.length, typing]);
 
   return (
-    <div className="transcript" aria-live="polite">
+    <div ref={boxRef} className="transcript" aria-live="polite">
       {messages.map((message) => (
         <div key={message.id} className={message.from === "you" ? "bubble you" : "bubble"}>
           <span className="who">{message.from === "you" ? "You" : "Them"}</span>
@@ -28,7 +31,6 @@ export function Transcript({ messages, typing = false }: { messages: ChatMessage
           </span>
         </div>
       ) : null}
-      <div ref={endRef} />
     </div>
   );
 }
@@ -62,6 +64,7 @@ export function Composer({
             id={id}
             value={value}
             onChange={(event) => onChange(event.target.value)}
+            placeholder="Write a message… (contact details stay private)"
             autoComplete="off"
             maxLength={500}
             aria-invalid={error ? true : undefined}
