@@ -51,7 +51,7 @@ function isCurrent(pathname: string, href: string) {
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { ready, state } = useStore();
-  const bare = pathname === "/auth";
+  const bare = false;
   const eventMode = pathname === "/waiting" || pathname === "/room" || pathname === "/reveal";
   const adminMode = pathname === "/admin";
   const matchCount = state.matches.filter((m) => !m.blocked).length;
@@ -83,6 +83,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const desktopLinks = [
     { href: "/", label: "Tonight", active: pathname === "/" },
+    { href: "/instant", label: "Instant Chat", active: isCurrent(pathname, "/instant") },
     { href: "/discover", label: "Discover", active: isCurrent(pathname, "/discover") },
     { href: "/wavelength", label: "Wavelength", active: isCurrent(pathname, "/wavelength") },
     { href: "/matches", label: "Matches", active: isCurrent(pathname, "/matches") },
@@ -156,6 +157,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <div className="site-footer-col">
                     <span className="meta">RITUAL</span>
                     <Link href="/">Tonight</Link>
+                    <Link href="/instant">Instant Chat (No Login)</Link>
                     <Link href="/discover">Discover Swipe</Link>
                     <Link href="/wavelength">Wavelength Deck</Link>
                     <Link href="/onboarding">Build Profile</Link>

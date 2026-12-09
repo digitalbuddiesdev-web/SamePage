@@ -1,0 +1,693 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
+import { AnimatedSwitch } from "@/components/ui/animated-switch";
+import { VideoStage } from "@/components/video-stage";
+import { interestOptions } from "@/lib/sample";
+import { createClient as createSupabaseClient } from "@/lib/supabase/client";
+
+type InstantPhase = "lobby" | "searching" | "connected" | "ended";
+
+type InstantMsg = {
+  id: string;
+  from: "you" | "them" | "system";
+  text: string;
+  at: number;
+};
+
+type LobbyPeer = {
+  guestId: string;
+  alias: string;
+  interests: string[];
+  mode: "text" | "video";
+  status: "waiting" | "paired";
+  joinedAt: number;
+};
+
+type RoomPair = {
+  roomId: string;
+  partnerGuestId: string;
+  partnerAlias: string;
+  sharedInterests: string[];
+  isBotFallback?: boolean;
+};
+
+const ALIASES = [
+  "Quiet Comet",
+  "Amber Finch",
+  "Silver Lantern",
+  "Midnight Chai",
+  "Velvet Echo",
+  "Monsoon Drift",
+  "Indigo Spark",
+  "Dusk Horizon",
+];
+
+function detectContactDetail(text: string): string | null {
+  if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(text)) return "Email addresses stay private in anonymous chat.";
+  if (/(?:\+?\d[\s-]?){10,}/.test(text)) return "Phone numbers are blocked until you both choose to reveal.";
+  if (/https?:\/\/|instagram\.com|t\.me|wa\.me/i.test(text)) return "External links and social handles are held back.";
+  return null;
+}
+
+export function InstantChatScreen() {
+  const [guestId] = useState(() =>
+    typeof crypto !== "undefined" ? crypto.randomUUID() : `guest-${Math.random().toString(36).slice(2)}`
+  );
+  const [myAlias] = useState(() => ALIASES[Math.floor(Math.random() * ALIASES.length)]);
+  const [selectedInterests, setSelectedInterests] = useState<string[]>(["Night walks", "Coffee"]);
+  const [customTag, setCustomTag] = useState("");
+  const [videoMode, setVideoMode] = useState(false);
+
+  const [phase, setPhase] = useState<InstantPhase>("lobby");
+  const [onlineCount, setOnlineCount] = useState(1);
+  const [pair, setPair] = useState<RoomPair | null>(null);
+  const [messages, setMessages] = useState<InstantMsg[]>([]);
+  const [draft, setDraft] = useState("");
+  const [guardrailError, setGuardrailError] = useState<string | null>(null);
+  const [partnerTyping, setPartnerTyping] = useState(false);
+  const [confirmNext, setConfirmNext] = useState(false);
+  const [youKeep, setYouKeep] = useState(false);
+  const [themKeep, setThemKeep] = useState(false);
+  const [showBotOption, setShowBotOption] = useState(false);
+
+  const lobbyRef = useRef<ReturnType<NonNullable<ReturnType<typeof createSupabaseClient>>["channel"]> | null>(null);
+  const roomRef = useRef<ReturnType<NonNullable<ReturnType<typeof createSupabaseClient>>["channel"]> | null>(null);
+  const transcriptRef = useRef<HTMLDivElement>(null);
+  const typingTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!transcriptRef.current) return;
+    transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight;
+  }, [messages.length, partnerTyping]);
+
+  const disconnectRoom = useCallback(() => {
+    const supabase = createSupabaseClient();
+    if (roomRef.current) {
+      void roomRef.current.send({
+        type: "broadcast",
+        event: "anon",
+        payload: { type: "leave", from: guestId },
+      });
+      if (supabase) void supabase.removeChannel(roomRef.current);
+      roomRef.current = null;
+    }
+    setPartnerTyping(false);
+  }, [guestId]);
+
+  const enterBotFallback = useCallback(() => {
+    disconnectRoom();
+    const fallbackAlias = ALIASES.find((a) => a !== myAlias) ?? "Silver Lantern";
+    setPair({
+      roomId: `sim-${Date.now()}`,
+      partnerGuestId: "sim-stranger",
+      partnerAlias: fallbackAlias,
+      sharedInterests: selectedInterests.slice(0, 2),
+      isBotFallback: true,
+    });
+    setMessages([
+      {
+        id: `sys-${Date.now()}`,
+        from: "system",
+        text: `Connected with ${fallbackAlias} (solo practice mode while waiting for live peers).`,
+        at: Date.now(),
+      },
+      {
+        id: `them-${Date.now() + 1}`,
+        from: "them",
+        text: "Hey—no names, no pressure. What's keeping you up tonight?",
+        at: Date.now() + 1,
+      },
+    ]);
+    setYouKeep(false);
+    setThemKeep(false);
+    setConfirmNext(false);
+    setPhase("connected");
+  }, [disconnectRoom, myAlias, selectedInterests]);
+
+  // Lobby Presence + Deterministic Pairing when searching
+  useEffect(() => {
+    if (phase !== "searching") return;
+    setShowBotOption(false);
+    const botTimer = window.setTimeout(() => setShowBotOption(true), 5000);
+
+    const supabase = createSupabaseClient();
+    if (!supabase) {
+      return () => window.clearTimeout(botTimer);
+    }
+
+    const searchStart = Date.now();
+    const channel = supabase.channel("lobby:instant-omegle", {
+      config: { presence: { key: guestId }, broadcast: { self: false } },
+    });
+
+    const tryMatch = () => {
+      const state = channel.presenceState<LobbyPeer>();
+      const waitingPeers: LobbyPeer[] = [];
+      let total = 0;
+
+      for (const entries of Object.values(state)) {
+        for (const p of entries) {
+          total += 1;
+          if (p.guestId !== guestId && p.status === "waiting") {
+            waitingPeers.push(p);
+          }
+        }
+      }
+      setOnlineCount(Math.max(1, total));
+
+      if (waitingPeers.length === 0) return;
+
+      const allowAny = Date.now() - searchStart > 3500;
+      const scored = waitingPeers
+        .map((peer) => {
+          const shared = peer.interests.filter((t) => selectedInterests.includes(t));
+          return { peer, shared };
+        })
+        .filter((item) => item.shared.length > 0 || allowAny)
+        .sort((a, b) => b.shared.length - a.shared.length || a.peer.joinedAt - b.peer.joinedAt);
+
+      const best = scored[0];
+      if (!best) return;
+
+      if (guestId > best.peer.guestId) {
+        const roomId = [guestId, best.peer.guestId].sort().join("-");
+        void channel.send({
+          type: "broadcast",
+          event: "pair_offer",
+          payload: {
+            to: best.peer.guestId,
+            from: guestId,
+            fromAlias: myAlias,
+            roomId,
+            sharedInterests: best.shared,
+          },
+        });
+        setPair({
+          roomId,
+          partnerGuestId: best.peer.guestId,
+          partnerAlias: best.peer.alias,
+          sharedInterests: best.shared,
+        });
+        setMessages([
+          {
+            id: `sys-${Date.now()}`,
+            from: "system",
+            text: `You're now chatting with ${best.peer.alias}. Say hi!`,
+            at: Date.now(),
+          },
+        ]);
+        setYouKeep(false);
+        setThemKeep(false);
+        setConfirmNext(false);
+        setPhase("connected");
+      }
+    };
+
+    channel
+      .on("presence", { event: "sync" }, tryMatch)
+      .on("broadcast", { event: "pair_offer" }, ({ payload }) => {
+        const offer = payload as {
+          to: string;
+          from: string;
+          fromAlias: string;
+          roomId: string;
+          sharedInterests: string[];
+        };
+        if (offer.to !== guestId) return;
+        setPair({
+          roomId: offer.roomId,
+          partnerGuestId: offer.from,
+          partnerAlias: offer.fromAlias,
+          sharedInterests: offer.sharedInterests ?? [],
+        });
+        setMessages([
+          {
+            id: `sys-${Date.now()}`,
+            from: "system",
+            text: `You're now chatting with ${offer.fromAlias}. Say hi!`,
+            at: Date.now(),
+          },
+        ]);
+        setYouKeep(false);
+        setThemKeep(false);
+        setConfirmNext(false);
+        setPhase("connected");
+      })
+      .subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          await channel.track({
+            guestId,
+            alias: myAlias,
+            interests: selectedInterests,
+            mode: videoMode ? "video" : "text",
+            status: "waiting",
+            joinedAt: Date.now(),
+          } satisfies LobbyPeer);
+        }
+      });
+
+    lobbyRef.current = channel;
+    const retryInterval = window.setInterval(tryMatch, 2000);
+
+    return () => {
+      window.clearTimeout(botTimer);
+      window.clearInterval(retryInterval);
+      lobbyRef.current = null;
+      void supabase.removeChannel(channel);
+    };
+  }, [phase, guestId, myAlias, selectedInterests, videoMode]);
+
+  // Ephemeral Room Channel when connected to a real stranger
+  useEffect(() => {
+    if (phase !== "connected" || !pair || pair.isBotFallback) return;
+    const supabase = createSupabaseClient();
+    if (!supabase) return;
+
+    const channel = supabase
+      .channel(`instant-room:${pair.roomId}`, { config: { broadcast: { self: false } } })
+      .on("broadcast", { event: "anon" }, ({ payload }) => {
+        const msg = payload as
+          | { type: "chat"; id: string; from: string; text: string; at: number }
+          | { type: "typing"; from: string; isTyping: boolean }
+          | { type: "keep_yes"; from: string }
+          | { type: "leave"; from: string };
+        if (msg.from === guestId) return;
+
+        if (msg.type === "chat") {
+          setPartnerTyping(false);
+          setMessages((prev) =>
+            prev.some((m) => m.id === msg.id)
+              ? prev
+              : [...prev, { id: msg.id, from: "them", text: msg.text, at: msg.at }]
+          );
+        } else if (msg.type === "typing") {
+          setPartnerTyping(msg.isTyping);
+        } else if (msg.type === "keep_yes") {
+          setThemKeep(true);
+        } else if (msg.type === "leave") {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `sys-left-${Date.now()}`,
+              from: "system",
+              text: `${pair.partnerAlias} disconnected.`,
+              at: Date.now(),
+            },
+          ]);
+          setPhase("ended");
+        }
+      })
+      .subscribe();
+
+    roomRef.current = channel;
+    return () => {
+      roomRef.current = null;
+      void supabase.removeChannel(channel);
+    };
+  }, [phase, pair, guestId]);
+
+  const handleNextStranger = useCallback(() => {
+    if (phase === "connected" && !confirmNext) {
+      setConfirmNext(true);
+      return;
+    }
+    disconnectRoom();
+    setPair(null);
+    setMessages([]);
+    setConfirmNext(false);
+    setPhase("searching");
+  }, [phase, confirmNext, disconnectRoom]);
+
+  useEffect(() => {
+    function onEsc(e: KeyboardEvent) {
+      if (e.key === "Escape" && (phase === "connected" || phase === "ended")) {
+        handleNextStranger();
+      }
+    }
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [phase, handleNextStranger]);
+
+  function toggleTag(tag: string) {
+    setSelectedInterests((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag].slice(0, 6)
+    );
+  }
+
+  function addCustomTag(e: FormEvent) {
+    e.preventDefault();
+    const clean = customTag.trim();
+    if (!clean) return;
+    if (!selectedInterests.includes(clean)) {
+      setSelectedInterests((prev) => [...prev, clean].slice(0, 6));
+    }
+    setCustomTag("");
+  }
+
+  function handleDraftChange(val: string) {
+    setDraft(val);
+    if (guardrailError) setGuardrailError(null);
+    if (roomRef.current && pair && !pair.isBotFallback) {
+      void roomRef.current.send({
+        type: "broadcast",
+        event: "anon",
+        payload: { type: "typing", from: guestId, isTyping: val.trim().length > 0 },
+      });
+      if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+      typingTimerRef.current = window.setTimeout(() => {
+        void roomRef.current?.send({
+          type: "broadcast",
+          event: "anon",
+          payload: { type: "typing", from: guestId, isTyping: false },
+        });
+      }, 1500);
+    }
+  }
+
+  async function sendMessage(e: FormEvent) {
+    e.preventDefault();
+    const trimmed = draft.trim();
+    if (!trimmed || phase !== "connected" || !pair) return;
+
+    const blocked = detectContactDetail(trimmed);
+    if (blocked) {
+      setGuardrailError(blocked);
+      return;
+    }
+
+    const msgId = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const at = Date.now();
+    setMessages((prev) => [...prev, { id: msgId, from: "you", text: trimmed, at }]);
+    setDraft("");
+    setGuardrailError(null);
+    setConfirmNext(false);
+
+    if (pair.isBotFallback) {
+      setPartnerTyping(true);
+      try {
+        const res = await fetch("/api/room/reply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            partnerId: "ananya-rao",
+            message: trimmed,
+            repliesSent: messages.filter((m) => m.from === "you").length,
+            mode: "room",
+          }),
+        });
+        const data = (await res.json()) as { reply?: string | null };
+        window.setTimeout(() => {
+          setPartnerTyping(false);
+          const replyText = data.reply || "That's a really honest thought. Tell me more about that.";
+          setMessages((prev) => [
+            ...prev,
+            { id: `them-${Date.now()}`, from: "them", text: replyText, at: Date.now() },
+          ]);
+        }, 700);
+      } catch {
+        setPartnerTyping(false);
+      }
+      return;
+    }
+
+    if (roomRef.current) {
+      await roomRef.current.send({
+        type: "broadcast",
+        event: "anon",
+        payload: { type: "chat", id: msgId, from: guestId, text: trimmed, at },
+      });
+    }
+  }
+
+  function handleKeepMatch() {
+    setYouKeep(true);
+    if (pair?.isBotFallback) {
+      setThemKeep(true);
+      return;
+    }
+    if (roomRef.current) {
+      void roomRef.current.send({
+        type: "broadcast",
+        event: "anon",
+        payload: { type: "keep_yes", from: guestId },
+      });
+    }
+  }
+
+  return (
+    <section className="instant-page" aria-labelledby="instant-title">
+      <div className="instant-head">
+        <div>
+          <span className="meta">NO LOGIN REQUIRED · OMEGLE-STYLE ANONYMOUS CHAT</span>
+          <h1 id="instant-title">Instant stranger chat</h1>
+          <p className="lede">
+            Pair instantly by shared interests with zero signup. Text or veiled video, 1-tap Next stranger, and optional mutual reveal if you click.
+          </p>
+        </div>
+        <div className="instant-status-pills">
+          <span className="status-pill" data-tone="rose">
+            <span className="status-pill-dot" aria-hidden="true" />
+            You: {myAlias}
+          </span>
+          <span className="status-pill">
+            <span className="status-pill-dot" aria-hidden="true" />
+            {onlineCount} live in lobby
+          </span>
+        </div>
+      </div>
+
+      <AnimatePresence mode="wait">
+        {phase === "lobby" ? (
+          <motion.div
+            key="lobby"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            className="instant-lobby panel"
+          >
+            <div className="instant-lobby-top">
+              <div>
+                <h2>What do you want to talk about?</h2>
+                <p className="quiet">
+                  Pick up to 6 interest tags. We match you with someone sharing a tag first, or any live stranger after a few seconds.
+                </p>
+              </div>
+              <label className="switch-row-label" htmlFor="instant-video-switch">
+                <span>{videoMode ? "Veiled video + text" : "Text only"}</span>
+                <AnimatedSwitch
+                  id="instant-video-switch"
+                  size="md"
+                  checked={videoMode}
+                  onCheckedChange={setVideoMode}
+                  ariaLabel="Enable veiled video for instant chat"
+                  onIcon="◉"
+                  offIcon="✎"
+                />
+              </label>
+            </div>
+
+            <div className="chips" role="group" aria-label="Common interests">
+              {interestOptions.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  className="chip"
+                  aria-pressed={selectedInterests.includes(tag)}
+                  onClick={() => toggleTag(tag)}
+                >
+                  {tag}
+                </button>
+              ))}
+              {selectedInterests
+                .filter((t) => !(interestOptions as readonly string[]).includes(t))
+                .map((custom) => (
+                  <button
+                    key={custom}
+                    type="button"
+                    className="chip chip-on"
+                    aria-pressed="true"
+                    onClick={() => toggleTag(custom)}
+                  >
+                    {custom} ×
+                  </button>
+                ))}
+            </div>
+
+            <form className="wave-custom-form" onSubmit={addCustomTag}>
+              <input
+                type="text"
+                maxLength={28}
+                value={customTag}
+                onChange={(e) => setCustomTag(e.target.value)}
+                placeholder="Add a custom topic (e.g. Indie films, Late-night coding)…"
+                aria-label="Add custom interest tag"
+              />
+              <button type="submit" className="btn-ghost" disabled={!customTag.trim()}>
+                Add topic
+              </button>
+            </form>
+
+            <div className="actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setPhase("searching")}
+              >
+                Start anonymous chat &rarr;
+              </button>
+              <Link href="/onboarding" className="btn-ghost">
+                Or build a 9 PM profile
+              </Link>
+            </div>
+          </motion.div>
+        ) : phase === "searching" ? (
+          <motion.div
+            key="searching"
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            className="instant-searching panel"
+          >
+            <div className="instant-pulse-orb" aria-hidden="true" />
+            <h2>Looking for a stranger…</h2>
+            <p className="quiet">
+              Matching on{" "}
+              {selectedInterests.length > 0 ? selectedInterests.join(", ") : "any topic"}…
+            </p>
+            <div className="actions">
+              {showBotOption ? (
+                <button type="button" className="btn" onClick={enterBotFallback}>
+                  Practice with AI stranger while waiting &rarr;
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => setPhase("lobby")}
+              >
+                Cancel
+              </button>
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="room"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="instant-room-wrap"
+          >
+            {videoMode && pair ? (
+              <VideoStage
+                roomId={pair.isBotFallback ? null : pair.roomId}
+                strangerAlias={pair.partnerAlias}
+                typing={partnerTyping}
+              />
+            ) : null}
+
+            <div className="instant-chat-box panel">
+              <div className="instant-chat-bar">
+                <div className="instant-peer-info">
+                  <span className="status-pill" data-tone={phase === "connected" ? "rose" : undefined}>
+                    <span className="status-pill-dot" aria-hidden="true" />
+                    {phase === "connected" ? `Connected: ${pair?.partnerAlias}` : "Disconnected"}
+                  </span>
+                  {pair && pair.sharedInterests.length > 0 ? (
+                    <span className="meta">
+                      Both like: {pair.sharedInterests.join(", ")}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="instant-bar-actions">
+                  {phase === "connected" ? (
+                    <button
+                      type="button"
+                      className={`chip ${youKeep ? "chip-on" : ""}`}
+                      onClick={handleKeepMatch}
+                      disabled={youKeep}
+                    >
+                      {youKeep ? "✓ Said Yes" : "✦ Say Yes to keep"}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={handleNextStranger}
+                  >
+                    {phase === "ended"
+                      ? "Find new stranger ↻"
+                      : confirmNext
+                        ? "Tap again to skip (Esc)"
+                        : "Next stranger (Esc)"}
+                  </button>
+                </div>
+              </div>
+
+              {youKeep && themKeep ? (
+                <div className="instant-mutual-banner" role="status">
+                  <div>
+                    <strong>Mutual Spark ✦</strong>
+                    <p className="quiet">
+                      You both clicked Yes! Sign in to save this connection and reveal profiles.
+                    </p>
+                  </div>
+                  <Link href="/auth?next=/matches" className="btn">
+                    Save match &amp; reveal &rarr;
+                  </Link>
+                </div>
+              ) : null}
+
+              <div ref={transcriptRef} className="instant-transcript" aria-live="polite">
+                {messages.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`instant-msg is-${m.from}`}
+                  >
+                    {m.from !== "system" ? (
+                      <small>{m.from === "you" ? "You" : pair?.partnerAlias}</small>
+                    ) : null}
+                    <p>{m.text}</p>
+                  </div>
+                ))}
+                {partnerTyping ? (
+                  <p className="meta">{pair?.partnerAlias} is typing…</p>
+                ) : null}
+              </div>
+
+              {guardrailError ? (
+                <p className="error" role="alert">
+                  {guardrailError}
+                </p>
+              ) : null}
+
+              <form className="instant-composer" onSubmit={(e) => void sendMessage(e)}>
+                <input
+                  type="text"
+                  value={draft}
+                  onChange={(e) => handleDraftChange(e.target.value)}
+                  disabled={phase !== "connected"}
+                  placeholder={
+                    phase === "connected"
+                      ? "Type an anonymous message… (Enter to send, Esc twice to skip)"
+                      : "Disconnected — click Find new stranger to continue"
+                  }
+                  maxLength={500}
+                />
+                <button
+                  type="submit"
+                  className="btn"
+                  disabled={phase !== "connected" || !draft.trim()}
+                >
+                  Send
+                </button>
+              </form>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  );
+}

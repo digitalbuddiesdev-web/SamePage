@@ -257,16 +257,21 @@ export function TonightScreen() {
 
               <div className="portal-dock-actions">
                 {phase === "idle" ? (
-                  <button className="btn portal-cta" type="button" onClick={enter}>
-                    <span>
-                      {profile
-                        ? selectedMode === "video"
-                          ? "Enter veiled video"
-                          : "Enter text room"
-                        : "Build your profile"}
-                    </span>
-                    <span className="btn-arrow"><ArrowIcon /></span>
-                  </button>
+                  <>
+                    <button className="btn portal-cta" type="button" onClick={enter}>
+                      <span>
+                        {profile
+                          ? selectedMode === "video"
+                            ? "Enter veiled video"
+                            : "Enter text room"
+                          : "Build your profile"}
+                      </span>
+                      <span className="btn-arrow"><ArrowIcon /></span>
+                    </button>
+                    <Link className="btn-ghost" href="/instant">
+                      Instant chat (no login)
+                    </Link>
+                  </>
                 ) : null}
                 {phase === "waiting" ? (
                   <Link className="btn portal-cta" href="/waiting">
