@@ -1,24 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import { OrbField } from "@/components/orb-field";
 import { Sigil } from "@/components/sigil";
 import { StatusPill } from "@/components/status-pill";
 import { VeilIndicator } from "@/components/veil-indicator";
 import { computeSharedSignals, getPartnerById } from "@/lib/sample";
+import { playChime } from "@/lib/sound";
 import { useStore } from "@/lib/store";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
-
-function initials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
-}
 
 export function RevealScreen() {
   const router = useRouter();
@@ -43,6 +37,12 @@ export function RevealScreen() {
   }, [hasProfile, phase, router]);
 
   useEffect(() => {
+    if (phase === "matched") {
+      playChime("match");
+    }
+  }, [phase]);
+
+  useEffect(() => {
     if (!choosing) return;
     function onKey(event: KeyboardEvent) {
       if (event.key === "ArrowLeft") vote("no");
@@ -52,7 +52,6 @@ export function RevealScreen() {
     return () => window.removeEventListener("keydown", onKey);
   }, [choosing, vote]);
 
-  // Real-room: poll for reveal/match/close outcome after voting (covers the other person's decision).
   useEffect(() => {
     const roomId = state.night.roomId;
     if (!roomId || state.demoMode || state.night.phase !== "reveal" || !state.night.yourVote) return;
@@ -63,26 +62,34 @@ export function RevealScreen() {
       const { data } = await supabase.from("rooms").select("status,theme_title").eq("id", roomId).maybeSingle();
       if (!active || !data) return;
       if (data.status === "matched" || data.status === "closed") {
-        // ask server for authoritative outcome (also creates match row when mutual)
-        const { data: result } = await supabase.rpc("cast_vote", { p_room: roomId, p_choice: state.night.yourVote!, p_shared_signals: sharedSignals });
+        const { data: result } = await supabase.rpc("cast_vote", {
+          p_room: roomId,
+          p_choice: state.night.yourVote!,
+          p_shared_signals: sharedSignals,
+        });
         if (!active) return;
-        if (result === "matched") {
-          // reload page state via a simple navigation-safe refresh: set local state by reusing vote path
-          window.location.reload();
-        } else if (result === "closed") {
+        if (result === "matched" || result === "closed") {
           window.location.reload();
         }
       }
     };
     void check();
     const id = window.setInterval(() => void check(), 2500);
-    return () => { active = false; window.clearInterval(id); };
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
   }, [state.night.roomId, state.night.phase, state.night.yourVote, state.demoMode, sharedSignals]);
 
   if (!allowed) return null;
 
   return (
-    <>
+    <motion.div
+      className="reveal-page-shell"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28 }}
+    >
       <div className="stack">
         <StatusPill
           label={phase === "matched" ? "IT'S A MUTUAL MATCH" : phase === "closed" ? "SESSION ENDED" : "DECISION TIME"}
@@ -108,11 +115,35 @@ export function RevealScreen() {
           <p className="lede">You both said yes. Your profiles, shared wavelength, and private thread are now unlocked.</p>
           <article className="panel mutual-match-result orb-stage">
             <OrbField mode="reveal" />
-            <div className="match-celebration-pair" aria-hidden="true">
-              <div className="monogram you">{initials(state.profile?.name ?? "You")}</div>
-              <span className="match-heart-bridge">♥</span>
-              <div className="monogram">{activePartner.initials}</div>
+
+            {/* Girl on left, Boy on right — lifted veil */}
+            <div className="reveal-visual reveal-characters-stage" data-outcome="mutual">
+              <div className="reveal-char-card reveal-char-match">
+                <Image
+                  src="/art/character-female.jpg"
+                  alt={activePartner.name}
+                  fill
+                  sizes="140px"
+                  className="reveal-char-img"
+                />
+                <span className="reveal-char-tag">{activePartner.name.split(" ")[0].toUpperCase()}</span>
+              </div>
+              <div className="reveal-veil-bridge" aria-hidden="true">
+                <span className="reveal-bridge-spark">✦</span>
+              </div>
+              <div className="reveal-char-card reveal-char-you">
+                <Image
+                  src="/art/character-male.jpg"
+                  alt={state.profile?.name ?? "You"}
+                  fill
+                  sizes="140px"
+                  className="reveal-char-img"
+                />
+                <span className="reveal-char-tag">YOU</span>
+              </div>
+              <p className="mutual-label">TWO YESSES · VEIL LIFTED</p>
             </div>
+
             <p className="meta">Mutual reveal · {state.night.themeTitle}</p>
             <div className="identity">
               <div>
@@ -129,7 +160,7 @@ export function RevealScreen() {
                 <ul className="chips">
                   {sharedSignals.map((signal) => (
                     <li key={signal} className="chip" data-shared="true">
-                      {signal}
+                      ✦ {signal}
                     </li>
                   ))}
                 </ul>
@@ -144,7 +175,7 @@ export function RevealScreen() {
             </ul>
             <div className="actions">
               <Link className="btn btn-accent" href={`/matches/${activePartner.id}`}>
-                Open match chat
+                Open match chat &rarr;
               </Link>
               <Link className="btn-ghost" href="/matches">
                 All matches
@@ -177,7 +208,7 @@ export function RevealScreen() {
                 <ul className="chips">
                   {sharedSignals.slice(0, 3).map((signal) => (
                     <li key={signal} className="chip" data-shared="true">
-                      {signal}
+                      ✦ {signal}
                     </li>
                   ))}
                 </ul>
@@ -229,6 +260,6 @@ export function RevealScreen() {
           </button>
         </div>
       )}
-    </>
+    </motion.div>
   );
 }

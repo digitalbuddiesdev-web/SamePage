@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { sanitizePlainText } from "@/lib/safety";
 import { getPartnerById, partner } from "@/lib/sample";
 
 const bodySchema = z.object({
@@ -64,13 +66,23 @@ function pickContextualReply(partnerId: string, message: string, repliesSent: nu
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit(`reply:${ip}`, 40, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many requests. Please slow down." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
+    }
+
     const json: unknown = await request.json();
     const parsed = bodySchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
     }
     const { partnerId, message, repliesSent, mode } = parsed.data;
-    const reply = pickContextualReply(partnerId, message, repliesSent, mode);
+    const cleanMessage = sanitizePlainText(message, 600);
+    const reply = pickContextualReply(partnerId, cleanMessage, repliesSent, mode);
     return NextResponse.json({ reply });
   } catch {
     return NextResponse.json({ error: "Unable to process reply" }, { status: 400 });

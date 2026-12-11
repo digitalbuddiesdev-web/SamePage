@@ -358,8 +358,8 @@ export function ProfileForm({
                   hint={
                     parsedAge !== null
                       ? parsedAge >= 18
-                        ? `Verified age: ${parsedAge} ✓ (18+ required)`
-                        : `Age ${parsedAge} — you must be 18 or older.`
+                        ? `Verified age:  (18+ required)`
+                        : `Age  - you must be 18 or older.`
                       : "You need to be 18 or older."
                   }
                   error={errors.dateOfBirth}

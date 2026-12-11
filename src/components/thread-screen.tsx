@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Composer, Transcript } from "@/components/transcript";
-import { useDialogOpen } from "@/components/use-dialog";
+import { HoldToConfirmButton } from "@/components/ui/hold-to-confirm";
 import { getPartnerById } from "@/lib/sample";
+import { playChime } from "@/lib/sound";
 import { useStore } from "@/lib/store";
 
 export function ThreadScreen({ id }: { id: string }) {
@@ -13,8 +14,9 @@ export function ThreadScreen({ id }: { id: string }) {
   const { state, partnerTyping, sendThreadMessage, blockPartner } = useStore();
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
-  const [confirming, setConfirming] = useState(false);
-  const dialogRef = useDialogOpen(confirming);
+  const [meetDay, setMeetDay] = useState("This Saturday");
+  const [meetSpot, setMeetSpot] = useState("Filter coffee");
+  const [meetSent, setMeetSent] = useState(false);
   const hasProfile = state.profile !== null;
   const thread = state.matches.find((m) => m.partnerId === id) ?? null;
   const person = getPartnerById(id);
@@ -39,35 +41,69 @@ export function ThreadScreen({ id }: { id: string }) {
       return;
     }
     sendThreadMessage(id, text);
+    playChime("message");
     setDraft("");
     setError("");
   }
 
   return (
-    <>
+    <section className="thread-studio-shell" aria-label={`Conversation with ${person.name}`}>
       <div className="thread-breadcrumb">
         <Link className="btn-ghost" href="/matches">
           &larr; All matches
         </Link>
+        <span className="status-pill" data-tone="rose">
+          <span className="status-pill-dot" aria-hidden="true" />
+          MUTUAL YES · {thread.themeTitle.toUpperCase()}
+        </span>
       </div>
-      <h1>Your match</h1>
-      <section className="matched-profile" aria-label="Match profile">
-        <div className="matched-profile-art" aria-hidden="true"><span>{person.initials}</span></div>
-        <div className="matched-profile-copy">
-          <p className="match-state">MUTUAL YES · {thread.themeTitle.toUpperCase()}</p>
-          <h2>{person.name}</h2>
-          <p className="meta">{person.age} · {person.city} · {person.intention}</p>
+
+      <div className="thread-studio-grid">
+        {/* Left: Pinned Match Bento Mini-Card */}
+        <aside className="thread-profile-rail panel">
+          <div className="thread-profile-head">
+            <div className="match-avatar match-avatar-photo" aria-hidden="true">
+              {person.photos?.[0] ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={person.photos[0]} alt="" />
+              ) : (
+                <span>{person.initials}</span>
+              )}
+            </div>
+            <div>
+              <h1>{person.name}</h1>
+              <p className="meta">
+                {person.age} · {person.city} · {person.intention}
+              </p>
+            </div>
+          </div>
+
           <p className="matched-bio">{person.bio}</p>
+
           {thread.sharedSignals.length > 0 ? (
+            <div className="stack">
+              <span className="meta">SHARED WAVELENGTH</span>
+              <ul className="chips">
+                {thread.sharedSignals.map((signal) => (
+                  <li key={signal} className="chip" data-shared="true">
+                    ✦ {signal}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          <div className="stack">
+            <span className="meta">INTERESTS</span>
             <ul className="chips">
-              {thread.sharedSignals.map((signal) => (
-                <li key={signal} className="chip" data-shared="true">{signal}</li>
+              {person.interests.map((interest) => (
+                <li key={interest} className="chip">
+                  {interest}
+                </li>
               ))}
             </ul>
-          ) : null}
-          <ul className="chips">
-            {person.interests.map((interest) => <li key={interest} className="chip">{interest}</li>)}
-          </ul>
+          </div>
+
           {person.photos && person.photos.length > 0 ? (
             <div className="matched-photos-strip" aria-label={`${person.name}'s unlocked photos`}>
               {person.photos.slice(0, 4).map((src, idx) => (
@@ -76,53 +112,89 @@ export function ThreadScreen({ id }: { id: string }) {
               ))}
             </div>
           ) : null}
+
+          {!thread.blocked ? (
+            <div className="thread-block-box">
+              <span className="meta">SAFETY</span>
+              <HoldToConfirmButton
+                size="sm"
+                variant="danger"
+                label="Hold to block match"
+                holdingLabel="Keep holding…"
+                confirmedLabel="Blocked"
+                onConfirm={() => blockPartner(id)}
+              />
+            </div>
+          ) : null}
+        </aside>
+
+        {/* Right: Live Conversation Console */}
+        <div className="thread-chat-rail">
+          {carried.length > 0 ? (
+            <section className="panel conversation-history">
+              <span className="meta">FROM THE 7-MINUTE ROOM</span>
+              <Transcript messages={carried} />
+            </section>
+          ) : null}
+
+          <section className="panel conversation-history">
+            <span className="meta">ONGOING CONVERSATION</span>
+            {later.length > 0 || partnerTyping ? (
+              <Transcript messages={later} typing={partnerTyping} />
+            ) : (
+              <p className="quiet">
+                No follow-up messages yet. Pick up where the seven minutes left off.
+              </p>
+            )}
+            {thread.blocked ? (
+              <p className="quiet">Blocked. This conversation is closed.</p>
+            ) : (
+              <>
+                <div className="propose-meet-card">
+                  <div className="propose-meet-head">
+                    <span className="meta">PROPOSE A QUIET MEET</span>
+                    {meetSent ? <span className="meta">Invite sent ✓</span> : null}
+                  </div>
+                  <div className="propose-meet-controls">
+                    <select value={meetDay} onChange={(e) => setMeetDay(e.target.value)} aria-label="Meet day">
+                      <option value="This Friday">This Friday</option>
+                      <option value="This Saturday">This Saturday</option>
+                      <option value="This Sunday">This Sunday</option>
+                    </select>
+                    <select value={meetSpot} onChange={(e) => setMeetSpot(e.target.value)} aria-label="Meet vibe">
+                      <option value="Filter coffee">Filter coffee</option>
+                      <option value="Evening walk">Evening walk</option>
+                      <option value="Quiet bookshop">Quiet bookshop</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => {
+                        sendThreadMessage(
+                          id,
+                          `☕ Meet proposal: ${meetDay} for ${meetSpot.toLowerCase()} in ${person.city}?`
+                        );
+                        playChime("spark");
+                        setMeetSent(true);
+                      }}
+                    >
+                      Send invite &rarr;
+                    </button>
+                  </div>
+                </div>
+                <Composer
+                  id="thread-message"
+                  label="Message"
+                  value={draft}
+                  onChange={setDraft}
+                  onSubmit={send}
+                  error={error}
+                />
+              </>
+            )}
+          </section>
         </div>
-      </section>
-      <section className="conversation-history">
-        <h2>From the Mystery Room</h2>
-        <Transcript messages={carried} />
-      </section>
-      <section className="conversation-history">
-        <h2>Your ongoing conversation</h2>
-        {later.length > 0 || partnerTyping ? (
-          <Transcript messages={later} typing={partnerTyping} />
-        ) : (
-          <p className="quiet">No follow-up messages yet. Pick up where the seven minutes left off.</p>
-        )}
-      </section>
-      {thread.blocked ? (
-        <p className="quiet">Blocked. This conversation is closed.</p>
-      ) : (
-        <>
-          <Composer id="thread-message" label="Message" value={draft} onChange={setDraft} onSubmit={send} error={error} />
-          <div className="actions">
-            <button className="btn-danger" type="button" onClick={() => setConfirming(true)}>
-              Block
-            </button>
-          </div>
-        </>
-      )}
-      <dialog ref={dialogRef} className="dialog" aria-labelledby="block-title" onClose={() => setConfirming(false)}>
-        <div className="stack">
-          <h2 id="block-title">Block this match</h2>
-          <p>Blocking stops this conversation permanently. You will not be able to send or receive messages here.</p>
-          <div className="actions">
-            <button className="btn" type="button" onClick={() => dialogRef.current?.close()}>
-              Keep the match
-            </button>
-            <button
-              className="btn-danger"
-              type="button"
-              onClick={() => {
-                dialogRef.current?.close();
-                blockPartner(id);
-              }}
-            >
-              Block
-            </button>
-          </div>
-        </div>
-      </dialog>
-    </>
+      </div>
+    </section>
   );
 }

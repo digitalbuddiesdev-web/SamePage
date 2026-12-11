@@ -7,6 +7,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ProfileForm } from "@/components/profile-form";
 import { AnimatedSwitch } from "@/components/ui/animated-switch";
 import { HoldToConfirmButton } from "@/components/ui/hold-to-confirm";
+import { VoiceIntroWidget } from "@/components/voice-intro";
+import { getTrustScore } from "@/lib/trust";
 import { useStore } from "@/lib/store";
 import { ageFromIso } from "@/lib/time";
 import type { Profile } from "@/lib/types";
@@ -18,6 +20,9 @@ export function YouScreen() {
   const [editing, setEditing] = useState(!state.profile);
   const [veilPreview, setVeilPreview] = useState(false);
   const [photoIdx, setPhotoIdx] = useState(0);
+  const [vibeNight, setVibeNight] = useState(72);
+  const [vibeSpontaneous, setVibeSpontaneous] = useState(58);
+  const [trustScore] = useState(() => getTrustScore());
 
   const profile = state.profile;
   const photos =
@@ -60,6 +65,10 @@ export function YouScreen() {
 
         {profile ? (
           <div className="bento-header-controls">
+            <span className="status-pill">
+              <span className="status-pill-dot" aria-hidden="true" />
+              Trust {trustScore}✦
+            </span>
             <label className="switch-row-label" htmlFor="bento-veil-switch">
               <span>{veilPreview ? "Veiled view" : "Mutual reveal view"}</span>
               <AnimatedSwitch
@@ -160,10 +169,39 @@ export function YouScreen() {
               </div>
             </article>
 
-            {/* Cell 2: Bio & Nightly Identity */}
+            {/* Cell 2: Bio & Nightly Identity + Interactive Vibe Check Sliders */}
             <article className="bento-cell bento-bio-cell panel">
               <span className="meta">ABOUT ME</span>
               <p className="bento-bio-text">{profile.bio}</p>
+              <div className="vibe-sliders-box" aria-label="Interactive vibe check sliders">
+                <label className="vibe-slider-row">
+                  <div className="vibe-slider-labels">
+                    <span>Early Walk</span>
+                    <strong>Night Owl · {vibeNight}%</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={vibeNight}
+                    onChange={(e) => setVibeNight(Number(e.target.value))}
+                  />
+                </label>
+                <label className="vibe-slider-row">
+                  <div className="vibe-slider-labels">
+                    <span>Planner</span>
+                    <strong>Spontaneous · {vibeSpontaneous}%</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={vibeSpontaneous}
+                    onChange={(e) => setVibeSpontaneous(Number(e.target.value))}
+                  />
+                </label>
+              </div>
+              <VoiceIntroWidget />
               <div className="bento-stat-row">
                 <div className="bento-mini-stat">
                   <strong>{profile.photos?.length ?? 0}/6</strong>

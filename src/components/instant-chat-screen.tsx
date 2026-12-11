@@ -3,9 +3,13 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { RoomMiniGame } from "@/components/room-minigame";
 import { AnimatedSwitch } from "@/components/ui/animated-switch";
 import { VideoStage } from "@/components/video-stage";
-import { interestOptions } from "@/lib/sample";
+import { detectContactDetail } from "@/lib/safety";
+import { interestOptions, prompts } from "@/lib/sample";
+import { playChime } from "@/lib/sound";
+import { adjustTrustScore, getTrustScore } from "@/lib/trust";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 
 type InstantPhase = "lobby" | "searching" | "connected" | "ended";
@@ -45,13 +49,6 @@ const ALIASES = [
   "Dusk Horizon",
 ];
 
-function detectContactDetail(text: string): string | null {
-  if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(text)) return "Email addresses stay private in anonymous chat.";
-  if (/(?:\+?\d[\s-]?){10,}/.test(text)) return "Phone numbers are blocked until you both choose to reveal.";
-  if (/https?:\/\/|instagram\.com|t\.me|wa\.me/i.test(text)) return "External links and social handles are held back.";
-  return null;
-}
-
 export function InstantChatScreen() {
   const [guestId] = useState(() =>
     typeof crypto !== "undefined" ? crypto.randomUUID() : `guest-${Math.random().toString(36).slice(2)}`
@@ -71,7 +68,14 @@ export function InstantChatScreen() {
   const [confirmNext, setConfirmNext] = useState(false);
   const [youKeep, setYouKeep] = useState(false);
   const [themKeep, setThemKeep] = useState(false);
+  const [youClear, setYouClear] = useState(false);
+  const [themClear, setThemClear] = useState(false);
   const [showBotOption, setShowBotOption] = useState(false);
+  const [trustScore, setTrustScore] = useState(100);
+
+  useEffect(() => {
+    setTrustScore(getTrustScore());
+  }, []);
 
   const lobbyRef = useRef<ReturnType<NonNullable<ReturnType<typeof createSupabaseClient>>["channel"]> | null>(null);
   const roomRef = useRef<ReturnType<NonNullable<ReturnType<typeof createSupabaseClient>>["channel"]> | null>(null);
@@ -123,6 +127,8 @@ export function InstantChatScreen() {
     ]);
     setYouKeep(false);
     setThemKeep(false);
+    setYouClear(false);
+    setThemClear(false);
     setConfirmNext(false);
     setPhase("connected");
   }, [disconnectRoom, myAlias, selectedInterests]);
@@ -273,11 +279,13 @@ export function InstantChatScreen() {
           | { type: "chat"; id: string; from: string; text: string; at: number }
           | { type: "typing"; from: string; isTyping: boolean }
           | { type: "keep_yes"; from: string }
+          | { type: "offer_clear"; from: string }
           | { type: "leave"; from: string };
         if (msg.from === guestId) return;
 
         if (msg.type === "chat") {
           setPartnerTyping(false);
+          playChime("message");
           setMessages((prev) =>
             prev.some((m) => m.id === msg.id)
               ? prev
@@ -287,6 +295,10 @@ export function InstantChatScreen() {
           setPartnerTyping(msg.isTyping);
         } else if (msg.type === "keep_yes") {
           setThemKeep(true);
+          playChime("spark");
+        } else if (msg.type === "offer_clear") {
+          setThemClear(true);
+          playChime("spark");
         } else if (msg.type === "leave") {
           setMessages((prev) => [
             ...prev,
@@ -367,59 +379,69 @@ export function InstantChatScreen() {
     }
   }
 
+  const sendTextDirect = useCallback(
+    async (rawText: string) => {
+      const trimmed = rawText.trim();
+      if (!trimmed || phase !== "connected" || !pair) return;
+
+      const blocked = detectContactDetail(trimmed);
+      if (blocked) {
+        setGuardrailError(blocked);
+        return;
+      }
+
+      const msgId = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const at = Date.now();
+      setMessages((prev) => [...prev, { id: msgId, from: "you", text: trimmed, at }]);
+      setGuardrailError(null);
+      setConfirmNext(false);
+      setTrustScore(adjustTrustScore(1));
+
+      if (pair.isBotFallback) {
+        setPartnerTyping(true);
+        try {
+          const res = await fetch("/api/room/reply", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              partnerId: "ananya-rao",
+              message: trimmed,
+              repliesSent: messages.filter((m) => m.from === "you").length,
+              mode: "room",
+            }),
+          });
+          const data = (await res.json()) as { reply?: string | null };
+          window.setTimeout(() => {
+            setPartnerTyping(false);
+            const replyText = data.reply || "That's a really honest thought. Tell me more about that.";
+            setMessages((prev) => [
+              ...prev,
+              { id: `them-${Date.now()}`, from: "them", text: replyText, at: Date.now() },
+            ]);
+          }, 700);
+        } catch {
+          setPartnerTyping(false);
+        }
+        return;
+      }
+
+      if (roomRef.current) {
+        await roomRef.current.send({
+          type: "broadcast",
+          event: "anon",
+          payload: { type: "chat", id: msgId, from: guestId, text: trimmed, at },
+        });
+      }
+    },
+    [guestId, messages, pair, phase]
+  );
+
   async function sendMessage(e: FormEvent) {
     e.preventDefault();
-    const trimmed = draft.trim();
-    if (!trimmed || phase !== "connected" || !pair) return;
-
-    const blocked = detectContactDetail(trimmed);
-    if (blocked) {
-      setGuardrailError(blocked);
-      return;
-    }
-
-    const msgId = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const at = Date.now();
-    setMessages((prev) => [...prev, { id: msgId, from: "you", text: trimmed, at }]);
+    if (!draft.trim()) return;
+    const text = draft;
     setDraft("");
-    setGuardrailError(null);
-    setConfirmNext(false);
-
-    if (pair.isBotFallback) {
-      setPartnerTyping(true);
-      try {
-        const res = await fetch("/api/room/reply", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            partnerId: "ananya-rao",
-            message: trimmed,
-            repliesSent: messages.filter((m) => m.from === "you").length,
-            mode: "room",
-          }),
-        });
-        const data = (await res.json()) as { reply?: string | null };
-        window.setTimeout(() => {
-          setPartnerTyping(false);
-          const replyText = data.reply || "That's a really honest thought. Tell me more about that.";
-          setMessages((prev) => [
-            ...prev,
-            { id: `them-${Date.now()}`, from: "them", text: replyText, at: Date.now() },
-          ]);
-        }, 700);
-      } catch {
-        setPartnerTyping(false);
-      }
-      return;
-    }
-
-    if (roomRef.current) {
-      await roomRef.current.send({
-        type: "broadcast",
-        event: "anon",
-        payload: { type: "chat", id: msgId, from: guestId, text: trimmed, at },
-      });
-    }
+    await sendTextDirect(text);
   }
 
   function handleKeepMatch() {
@@ -433,6 +455,23 @@ export function InstantChatScreen() {
         type: "broadcast",
         event: "anon",
         payload: { type: "keep_yes", from: guestId },
+      });
+    }
+  }
+
+  function handleOfferClear() {
+    setYouClear(true);
+    playChime("spark");
+    if (pair?.isBotFallback) {
+      setThemClear(true);
+      playChime("match");
+      return;
+    }
+    if (roomRef.current) {
+      void roomRef.current.send({
+        type: "broadcast",
+        event: "anon",
+        payload: { type: "offer_clear", from: guestId },
       });
     }
   }
@@ -454,7 +493,7 @@ export function InstantChatScreen() {
           </span>
           <span className="status-pill">
             <span className="status-pill-dot" aria-hidden="true" />
-            {onlineCount} live in lobby
+            Trust {trustScore}✦ · {onlineCount} live
           </span>
         </div>
       </div>
@@ -577,17 +616,22 @@ export function InstantChatScreen() {
             key="room"
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            className="instant-room-wrap"
+            className={videoMode ? "omegle-split-layout" : "instant-room-wrap"}
           >
             {videoMode && pair ? (
-              <VideoStage
-                roomId={pair.isBotFallback ? null : pair.roomId}
-                strangerAlias={pair.partnerAlias}
-                typing={partnerTyping}
-              />
+              <div className="omegle-video-col">
+                <VideoStage
+                  layout="omegle-stack"
+                  mutualClear={youClear && themClear}
+                  messageCount={messages.filter((m) => m.from !== "system").length}
+                  roomId={pair.isBotFallback ? null : pair.roomId}
+                  strangerAlias={pair.partnerAlias}
+                  typing={partnerTyping}
+                />
+              </div>
             ) : null}
 
-            <div className="instant-chat-box panel">
+            <div className="instant-chat-box omegle-chat-col panel">
               <div className="instant-chat-bar">
                 <div className="instant-peer-info">
                   <span className="status-pill" data-tone={phase === "connected" ? "rose" : undefined}>
@@ -602,6 +646,20 @@ export function InstantChatScreen() {
                 </div>
 
                 <div className="instant-bar-actions">
+                  {videoMode && phase === "connected" ? (
+                    <button
+                      type="button"
+                      className={`chip ${youClear ? "chip-on" : ""}`}
+                      onClick={handleOfferClear}
+                      disabled={youClear}
+                    >
+                      {youClear && themClear
+                        ? "✦ Veil lifted"
+                        : youClear
+                          ? "Waiting for them…"
+                          : "✦ Peel veil"}
+                    </button>
+                  ) : null}
                   {phase === "connected" ? (
                     <button
                       type="button"
@@ -609,20 +667,20 @@ export function InstantChatScreen() {
                       onClick={handleKeepMatch}
                       disabled={youKeep}
                     >
-                      {youKeep ? "✓ Said Yes" : "✦ Say Yes to keep"}
+                      {youKeep ? "✓ Said Yes" : "♥ Keep match"}
                     </button>
                   ) : null}
                   <button
                     type="button"
-                    className="btn-ghost"
-                    onClick={handleNextStranger}
+                    className="chip"
+                    onClick={() => setDraft(prompts[Math.floor(Math.random() * prompts.length)])}
                   >
-                    {phase === "ended"
-                      ? "Find new stranger ↻"
-                      : confirmNext
-                        ? "Tap again to skip (Esc)"
-                        : "Next stranger (Esc)"}
+                    ⚡ Icebreaker
                   </button>
+                  <RoomMiniGame
+                    disabled={phase !== "connected"}
+                    onSendMove={(move) => void sendTextDirect(move)}
+                  />
                 </div>
               </div>
 
@@ -640,7 +698,7 @@ export function InstantChatScreen() {
                 </div>
               ) : null}
 
-              <div ref={transcriptRef} className="instant-transcript" aria-live="polite">
+              <div ref={transcriptRef} className="instant-transcript omegle-transcript" aria-live="polite">
                 {messages.map((m) => (
                   <div
                     key={m.id}
@@ -663,7 +721,16 @@ export function InstantChatScreen() {
                 </p>
               ) : null}
 
-              <form className="instant-composer" onSubmit={(e) => void sendMessage(e)}>
+              {/* Classic Omegle Bottom Bar: [Stop/Esc] [Input] [Send] */}
+              <form className="omegle-composer-bar" onSubmit={(e) => void sendMessage(e)}>
+                <button
+                  type="button"
+                  className={`omegle-stop-btn ${confirmNext ? "is-confirm" : ""}`}
+                  onClick={handleNextStranger}
+                >
+                  <span>{phase === "ended" ? "New" : confirmNext ? "Really?" : "Stop"}</span>
+                  <small>Esc</small>
+                </button>
                 <input
                   type="text"
                   value={draft}
@@ -671,17 +738,18 @@ export function InstantChatScreen() {
                   disabled={phase !== "connected"}
                   placeholder={
                     phase === "connected"
-                      ? "Type an anonymous message… (Enter to send, Esc twice to skip)"
-                      : "Disconnected — click Find new stranger to continue"
+                      ? "Type your message… (Enter to send)"
+                      : "Disconnected — click New to find another stranger"
                   }
                   maxLength={500}
                 />
                 <button
                   type="submit"
-                  className="btn"
+                  className="omegle-send-btn"
                   disabled={phase !== "connected" || !draft.trim()}
                 >
-                  Send
+                  <span>Send</span>
+                  <small>Enter</small>
                 </button>
               </form>
             </div>

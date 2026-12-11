@@ -26,10 +26,16 @@ export function VideoStage({
   roomId = null,
   strangerAlias = "Quiet Comet",
   typing = false,
+  layout = "grid",
+  mutualClear = false,
+  messageCount = 0,
 }: {
   roomId?: string | null;
   strangerAlias?: string;
   typing?: boolean;
+  layout?: "grid" | "omegle-stack";
+  mutualClear?: boolean;
+  messageCount?: number;
 }) {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -243,8 +249,15 @@ export function VideoStage({
     }
   }
 
+  const progressiveBlur = mutualClear ? 0 : Math.max(4, 18 - Math.min(14, messageCount * 2));
+  const unveilPct = mutualClear ? 100 : Math.min(85, Math.round((messageCount / 8) * 85));
+
   return (
-    <section className="video-stage" aria-label="Anonymous veiled video call">
+    <section
+      className={`video-stage ${layout === "omegle-stack" ? "is-omegle-stack" : ""}`}
+      data-clear={mutualClear ? "true" : undefined}
+      aria-label="Anonymous veiled video call"
+    >
       <div className="video-grid">
         <div className="video-tile video-tile-stranger orb-stage">
           {remoteLive ? (
@@ -252,7 +265,8 @@ export function VideoStage({
               ref={remoteVideoRef}
               autoPlay
               playsInline
-              className="video-self-feed veil-heavy"
+              className={`video-self-feed ${mutualClear ? "veil-clear" : "veil-heavy"}`}
+              style={{ filter: `blur(${progressiveBlur}px)` }}
             />
           ) : (
             <>
@@ -260,7 +274,7 @@ export function VideoStage({
                 ref={remoteVideoRef}
                 autoPlay
                 playsInline
-                className="video-self-feed veil-heavy"
+                className={`video-self-feed ${mutualClear ? "veil-clear" : "veil-heavy"}`}
                 style={{ display: "none" }}
               />
               <Image
@@ -269,20 +283,28 @@ export function VideoStage({
                 fill
                 sizes="(max-width: 640px) 100vw, 420px"
                 className="booth-character-feed"
-                style={{ filter: "blur(14px) brightness(0.78)" }}
+                style={{
+                  filter: mutualClear
+                    ? "blur(0px) saturate(1.06)"
+                    : `blur(${progressiveBlur}px) brightness(0.84)`,
+                }}
               />
-              <OrbField mode="orbit" />
+              {!mutualClear && progressiveBlur > 8 ? <OrbField mode="orbit" /> : null}
               <div className="video-stranger-avatar">
                 <Sigil tone="rose" />
                 <p className="video-tile-name">{strangerAlias}</p>
                 <span className="meta">
-                  {typing ? "Typing a reply…" : "Veiled feed · Identity locked"}
+                  {typing
+                    ? "Typing a reply…"
+                    : mutualClear
+                      ? "Veil lifted · Clear feed"
+                      : `Chemistry Un-Veil · ${unveilPct}%`}
                 </span>
               </div>
             </>
           )}
           <span className="video-badge">
-            {remoteLive ? "STRANGER · LIVE VEIL" : "STRANGER · VEILED"}
+            {mutualClear ? "STRANGER · CLEAR" : `UN-VEIL ${unveilPct}%`}
           </span>
         </div>
 
@@ -293,7 +315,7 @@ export function VideoStage({
               autoPlay
               playsInline
               muted
-              className={`video-self-feed veil-${veil}`}
+              className={`video-self-feed ${mutualClear ? "veil-clear" : `veil-${veil}`}`}
             />
           ) : (
             <div className="video-off-state">
@@ -303,15 +325,18 @@ export function VideoStage({
                 fill
                 sizes="(max-width: 640px) 100vw, 420px"
                 className="booth-character-feed"
-                style={{ filter: "blur(18px) brightness(0.5)", opacity: 0.45 }}
+                style={{
+                  filter: mutualClear ? "blur(0px)" : "blur(18px) brightness(0.5)",
+                  opacity: mutualClear ? 0.92 : 0.45,
+                }}
               />
               <Sigil tone="lantern" />
               <p className="video-tile-name">You</p>
-              <span className="meta">Camera off</span>
+              <span className="meta">{mutualClear ? "Veil lifted" : "Camera off"}</span>
             </div>
           )}
           <span className="video-badge">
-            YOU · {camEnabled ? (veil === "heavy" ? "HEAVY VEIL" : "SOFT VEIL") : "AUDIO / TEXT"}
+            YOU · {mutualClear ? "CLEAR" : camEnabled ? (veil === "heavy" ? "HEAVY VEIL" : "SOFT VEIL") : "AUDIO / TEXT"}
           </span>
         </div>
       </div>

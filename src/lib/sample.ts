@@ -376,13 +376,22 @@ export function pickPartner(profile: Profile | null, wavelength: WavelengthAnswe
 
   if (!profile) return candidates[0];
 
-  const scored = candidates.map((candidate) => {
+  const eligible = candidates.filter(
+    (c) =>
+      profile.seeking.includes(c.gender) &&
+      c.age >= profile.ageMin &&
+      c.age <= profile.ageMax
+  );
+  const rankedPool = eligible.length > 0 ? eligible : candidates;
+
+  const scored = rankedPool.map((candidate) => {
     let score = 0;
-    if (profile.seeking.includes(candidate.gender)) score += 10;
-    if (candidate.age >= profile.ageMin && candidate.age <= profile.ageMax) score += 5;
-    if (profile.city === candidate.city) score += 3;
-    if (profile.intention === candidate.intention) score += 3;
-    score += computeSharedSignals(profile, wavelength, candidate).length * 2;
+    if (profile.seeking.includes(candidate.gender)) score += 30;
+    if (candidate.age >= profile.ageMin && candidate.age <= profile.ageMax) score += 20;
+    if (profile.city === candidate.city) score += 15;
+    if (profile.intention === candidate.intention) score += 25;
+    else if (profile.intention === "Open to either" || candidate.intention === "Open to either") score += 16;
+    score += computeSharedSignals(profile, wavelength, candidate).length * 6;
     return { candidate, score };
   });
 

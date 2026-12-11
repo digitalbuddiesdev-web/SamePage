@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
 import { AnimatedSwitch } from "@/components/ui/animated-switch";
-import { cities, computeSharedSignals, intentions, partners } from "@/lib/sample";
+import { scoreCompatibility } from "@/lib/matching";
+import { cities, intentions, partners } from "@/lib/sample";
+import { playChime } from "@/lib/sound";
 import { useStore } from "@/lib/store";
 import { SelectField } from "@/components/profile-form";
 import type { PartnerPersona } from "@/lib/types";
@@ -17,11 +19,13 @@ type SwipeHistoryItem = {
 function SwipeCard({
   candidate,
   sharedSignals,
+  compatibilityScore,
   veilPeek,
   onSwipe,
 }: {
   candidate: PartnerPersona;
   sharedSignals: string[];
+  compatibilityScore: number;
   veilPeek: boolean;
   onSwipe: (action: "like" | "super" | "pass") => void;
 }) {
@@ -124,7 +128,7 @@ function SwipeCard({
             </p>
           </div>
           <span className="swipe-resonance-badge">
-            {78 + sharedSignals.length * 6}% match
+            {compatibilityScore}% match
           </span>
         </div>
 
@@ -158,25 +162,34 @@ export function DiscoverScreen() {
   const [veilPeek, setVeilPeek] = useState(false);
   const [boostActive, setBoostActive] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [cityFilter, setCityFilter] = useState<string>("all");
-  const [intentionFilter, setIntentionFilter] = useState<string>("all");
+  const [cityFilter, setCityFilter] = useState("");
+  const [intentionFilter, setIntentionFilter] = useState("");
   const [maxAge, setMaxAge] = useState<number>(38);
   const [sparkNote, setSparkNote] = useState("");
   const [matchedCandidate, setMatchedCandidate] = useState<PartnerPersona | null>(null);
+  const [particleBurst, setParticleBurst] = useState<"like" | "super" | null>(null);
 
   const swipedIds = useMemo(() => new Set(history.map((h) => h.partnerId)), [history]);
 
   const deck = useMemo(() => {
-    return partners.filter((p) => {
-      if (swipedIds.has(p.id)) return false;
-      if (cityFilter !== "all" && p.city !== cityFilter) return false;
-      if (intentionFilter !== "all" && p.intention !== intentionFilter) return false;
-      if (p.age > maxAge) return false;
-      return true;
-    });
-  }, [swipedIds, cityFilter, intentionFilter, maxAge]);
+    return partners
+      .filter((p) => {
+        if (swipedIds.has(p.id)) return false;
+        if (cityFilter && p.city !== cityFilter) return false;
+        if (intentionFilter && p.intention !== intentionFilter) return false;
+        if (p.age > maxAge) return false;
+        if (state.profile && !state.profile.seeking.includes(p.gender)) return false;
+        return true;
+      })
+      .map((p) => ({
+        candidate: p,
+        compat: scoreCompatibility(state.profile, state.wavelength, p),
+      }))
+      .sort((a, b) => b.compat.score - a.compat.score);
+  }, [swipedIds, cityFilter, intentionFilter, maxAge, state.profile, state.wavelength]);
 
-  const current = deck[0] ?? null;
+  const currentItem = deck[0] ?? null;
+  const current = currentItem?.candidate ?? null;
 
   const triggerSwipe = useCallback(
     (action: "like" | "super" | "pass") => {
@@ -184,6 +197,11 @@ export function DiscoverScreen() {
       const result = swipeAction(current.id, action, action === "super" ? sparkNote : "");
       setHistory((prev) => [...prev, { partnerId: current.id, action }]);
       setSparkNote("");
+      if (action === "like" || action === "super") {
+        setParticleBurst(action);
+        playChime(result.matched ? "match" : "spark");
+        window.setTimeout(() => setParticleBurst(null), 650);
+      }
       if (result.matched) {
         setMatchedCandidate(current);
       }
@@ -262,9 +280,9 @@ export function DiscoverScreen() {
             <label htmlFor="filter-city">City</label>
             <SelectField
               id="filter-city"
-              value={cityFilter}
-              onChange={setCityFilter}
-              options={["all", ...cities]}
+              value={cityFilter || "All cities"}
+              onChange={(v) => setCityFilter(v === "All cities" ? "" : v)}
+              options={["All cities", ...cities]}
               placeholder="All cities"
             />
           </div>
@@ -272,9 +290,9 @@ export function DiscoverScreen() {
             <label htmlFor="filter-intention">Intention</label>
             <SelectField
               id="filter-intention"
-              value={intentionFilter}
-              onChange={setIntentionFilter}
-              options={["all", ...intentions]}
+              value={intentionFilter || "Any intention"}
+              onChange={(v) => setIntentionFilter(v === "Any intention" ? "" : v)}
+              options={["Any intention", ...intentions]}
               placeholder="Any intention"
             />
           </div>
@@ -294,11 +312,12 @@ export function DiscoverScreen() {
 
       <div className="discover-stage">
         <AnimatePresence mode="wait">
-          {current ? (
+          {current && currentItem ? (
             <SwipeCard
               key={current.id}
               candidate={current}
-              sharedSignals={computeSharedSignals(state.profile, state.wavelength, current)}
+              sharedSignals={currentItem.compat.sharedSignals}
+              compatibilityScore={currentItem.compat.score}
               veilPeek={veilPeek}
               onSwipe={triggerSwipe}
             />
@@ -366,6 +385,7 @@ export function DiscoverScreen() {
                 aria-label="Super Spark"
               >
                 ✦
+                {particleBurst === "super" ? <span className="swipe-burst is-super" aria-hidden="true" /> : null}
               </button>
               <button
                 type="button"
@@ -375,6 +395,7 @@ export function DiscoverScreen() {
                 aria-label="Like"
               >
                 ♥
+                {particleBurst === "like" ? <span className="swipe-burst is-like" aria-hidden="true" /> : null}
               </button>
             </div>
           </>

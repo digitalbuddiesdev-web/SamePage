@@ -4,22 +4,17 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MinuteMarks } from "@/components/marks";
 import { ReportDialog } from "@/components/report-dialog";
+import { RoomMiniGame } from "@/components/room-minigame";
 import { Sigil } from "@/components/sigil";
 import { StatusPill } from "@/components/status-pill";
 import { Composer, Transcript } from "@/components/transcript";
 import { AnimatedSwitch } from "@/components/ui/animated-switch";
 import { VeilIndicator } from "@/components/veil-indicator";
 import { VideoStage } from "@/components/video-stage";
+import { detectContactDetail } from "@/lib/safety";
 import { getPartnerById, prompts, roomMs } from "@/lib/sample";
 import { remainingMs, useStore } from "@/lib/store";
 import { formatClock } from "@/lib/time";
-
-function detectContactDetail(text: string): string | null {
-  if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(text)) return "Email addresses stay hidden until you both say yes.";
-  if (/(?:\+?\d[\s-]?){10,}/.test(text)) return "Phone numbers stay private until mutual reveal.";
-  if (/https?:\/\/|instagram\.com|t\.me|wa\.me/i.test(text)) return "External links and handles are held back inside the room.";
-  return null;
-}
 
 export function RoomScreen() {
   const router = useRouter();
@@ -132,84 +127,163 @@ export function RoomScreen() {
         </div>
       </header>
 
-      {/* Main 2-Column Room Console */}
-      <div className="room-console-grid">
-        {/* Left Sidebar: Countdown, Shared Signals & Conversation Starters */}
-        <aside className="room-console-sidebar">
-          <div className="panel room-timer-card">
-            <div className="room-timer-top">
-              <span className="meta">7-MINUTE CLOCK</span>
-              <span className="meta">{progressPct}% elapsed</span>
-            </div>
-            <MinuteMarks elapsedMs={elapsed} running />
-            <p className="remain">{formatClock(left)}</p>
-            <div className="room-progress-bar" aria-hidden="true">
-              <div className="room-progress-fill" style={{ width: `${progressPct}%` }} />
-            </div>
-            <p className="hint">
-              Names and photos stay locked until both of you choose Yes at the end.
-            </p>
-            <button className="btn" type="button" onClick={() => endRoom()}>
-              End &amp; decide now &rarr;
-            </button>
-          </div>
-
-          {sharedTopics.length > 0 ? (
-            <div className="panel room-shared-card" aria-label="Shared interests">
-              <span className="meta">YOU BOTH LIKE</span>
-              <ul className="chips">
-                {sharedTopics.slice(0, 4).map((topic) => (
-                  <li key={topic} className="chip" data-shared="true">
-                    ✦ {topic}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          <div className="panel room-starters-card">
-            <span className="meta">CONVERSATION STARTERS</span>
-            <div className="room-starter-list" role="group" aria-label="Conversation starters">
-              {prompts.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  className="room-starter-btn"
-                  onClick={() => setDraft(prompt)}
-                >
-                  {prompt}
-                </button>
-              ))}
-            </div>
-          </div>
-        </aside>
-
-        {/* Right Stage: Optional Veiled Video + Live Chat Console */}
-        <div className="room-console-stage">
-          {roomMode === "video" ? (
+      {/* Main Room Console: Omegle Split in Video Mode, 2-Col Console in Text Mode */}
+      {roomMode === "video" ? (
+        <div className="omegle-split-layout">
+          <div className="omegle-video-col">
             <VideoStage
+              layout="omegle-stack"
+              messageCount={night.messages.length}
               roomId={state.night.roomId}
               strangerAlias="Quiet Comet"
               typing={partnerTyping}
             />
-          ) : null}
+          </div>
 
-          <div className="panel room-chat-panel">
+          <div className="panel room-chat-panel omegle-chat-col">
+            <div className="omegle-room-timer-strip">
+              <div className="room-timer-top">
+                <span className="meta">7-MIN ROOM · {formatClock(left)} LEFT</span>
+                <button className="btn" type="button" onClick={() => endRoom()}>
+                  End &amp; decide &rarr;
+                </button>
+              </div>
+              <div className="room-progress-bar" aria-hidden="true">
+                <div className="room-progress-fill" style={{ width: `${progressPct}%` }} />
+              </div>
+              {sharedTopics.length > 0 ? (
+                <div className="chips">
+                  {sharedTopics.slice(0, 3).map((topic) => (
+                    <span key={topic} className="chip" data-shared="true">
+                      ✦ {topic}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
             <Transcript messages={night.messages} typing={partnerTyping} />
-            <Composer
-              id="message"
-              label="Your message"
-              value={draft}
-              onChange={(val) => {
-                setDraft(val);
-                if (error) setError("");
+
+            <div className="omegle-icebreaker-row">
+              <div className="chips">
+                <button
+                  type="button"
+                  className="chip"
+                  onClick={() => setDraft(prompts[Math.floor(Math.random() * prompts.length)])}
+                >
+                  ⚡ Try icebreaker
+                </button>
+                <RoomMiniGame onSendMove={(move) => sendRoomMessage(move)} />
+              </div>
+              <span className="meta">Contact details stay private</span>
+            </div>
+
+            {error ? <p className="error" role="alert">{error}</p> : null}
+
+            <form
+              className="omegle-composer-bar"
+              onSubmit={(e) => {
+                e.preventDefault();
+                send();
               }}
-              onSubmit={send}
-              error={error}
-            />
+            >
+              <button
+                type="button"
+                className={`omegle-stop-btn ${confirmSkip ? "is-confirm" : ""}`}
+                onClick={handleSkip}
+              >
+                <span>{confirmSkip ? "Really?" : "Skip"}</span>
+                <small>New</small>
+              </button>
+              <input
+                id="message"
+                value={draft}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  if (error) setError("");
+                }}
+                placeholder="Write a message… (Enter to send)"
+                autoComplete="off"
+                maxLength={500}
+              />
+              <button type="submit" className="omegle-send-btn" disabled={!draft.trim()}>
+                <span>Send</span>
+                <small>Enter</small>
+              </button>
+            </form>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="room-console-grid">
+          {/* Left Sidebar: Countdown, Shared Signals & Conversation Starters */}
+          <aside className="room-console-sidebar">
+            <div className="panel room-timer-card">
+              <div className="room-timer-top">
+                <span className="meta">7-MINUTE CLOCK</span>
+                <span className="meta">{progressPct}% elapsed</span>
+              </div>
+              <MinuteMarks elapsedMs={elapsed} running />
+              <p className="remain">{formatClock(left)}</p>
+              <div className="room-progress-bar" aria-hidden="true">
+                <div className="room-progress-fill" style={{ width: `${progressPct}%` }} />
+              </div>
+              <p className="hint">
+                Names and photos stay locked until both of you choose Yes at the end.
+              </p>
+              <button className="btn" type="button" onClick={() => endRoom()}>
+                End &amp; decide now &rarr;
+              </button>
+            </div>
+
+            {sharedTopics.length > 0 ? (
+              <div className="panel room-shared-card" aria-label="Shared interests">
+                <span className="meta">YOU BOTH LIKE</span>
+                <ul className="chips">
+                  {sharedTopics.slice(0, 4).map((topic) => (
+                    <li key={topic} className="chip" data-shared="true">
+                      ✦ {topic}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            <div className="panel room-starters-card">
+              <span className="meta">CONVERSATION STARTERS</span>
+              <div className="room-starter-list" role="group" aria-label="Conversation starters">
+                {prompts.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    className="room-starter-btn"
+                    onClick={() => setDraft(prompt)}
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </aside>
+
+          {/* Right Stage: Live Chat Console */}
+          <div className="room-console-stage">
+            <div className="panel room-chat-panel">
+              <Transcript messages={night.messages} typing={partnerTyping} />
+              <Composer
+                id="message"
+                label="Your message"
+                value={draft}
+                onChange={(val) => {
+                  setDraft(val);
+                  if (error) setError("");
+                }}
+                onSubmit={send}
+                error={error}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       <ReportDialog open={reportOpen} onClose={() => setReportOpen(false)} />
     </section>

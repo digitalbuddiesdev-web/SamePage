@@ -3,8 +3,11 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { AuthStatus } from "@/components/auth-status";
 import { ScrollReveal } from "@/components/scroll-reveal";
+import { isSoundMuted, setSoundMuted } from "@/lib/sound";
 import { useStore } from "@/lib/store";
 
 function BrandMark() {
@@ -56,6 +59,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const adminMode = pathname === "/admin";
   const matchCount = state.matches.filter((m) => !m.blocked).length;
   const phase = state.night.phase;
+  const [muted, setMuted] = useState(false);
+
+  useEffect(() => {
+    setMuted(isSoundMuted());
+    const sync = () => setMuted(isSoundMuted());
+    window.addEventListener("same-page-sound-change", sync);
+    return () => window.removeEventListener("same-page-sound-change", sync);
+  }, []);
 
   const mysteryHref =
     phase === "waiting"
@@ -106,8 +117,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {!bare && (
             <nav className="desktop-nav nav-rail" aria-label="Primary">
               {desktopLinks.map((link) => (
-                <Link key={link.label} href={link.href} aria-current={link.active ? "page" : undefined}>
-                  <span>{link.label}</span>
+                <Link
+                  key={link.label}
+                  href={link.href}
+                  aria-current={link.active ? "page" : undefined}
+                  className={link.active ? "nav-rail-link is-active" : "nav-rail-link"}
+                >
+                  {link.active ? (
+                    <motion.span
+                      layoutId="nav-active-pill"
+                      className="nav-active-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span className="nav-rail-text">{link.label}</span>
                   {link.href === "/matches" && matchCount > 0 ? <span className="desktop-count">{matchCount}</span> : null}
                 </Link>
               ))}
@@ -116,6 +140,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
           {!bare && (
             <div className="nav-right">
+              <button
+                type="button"
+                className="sound-toggle-btn"
+                onClick={() => {
+                  const next = !muted;
+                  setSoundMuted(next);
+                  setMuted(next);
+                }}
+                aria-label={muted ? "Unmute subtle sound cues" : "Mute sound cues"}
+                title={muted ? "Sound muted" : "Sound cues on"}
+              >
+                {muted ? "🔇" : "🔊"}
+              </button>
               <AuthStatus />
               <Link
                 href={phase === "idle" ? "/wavelength" : mysteryHref}

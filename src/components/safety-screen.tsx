@@ -3,14 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { SafetyPrismGraphic } from "@/components/art-showcase";
+import { detectContactDetail } from "@/lib/safety";
 import { useStore } from "@/lib/store";
-
-function detectContactDetail(text: string): string | null {
-  if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(text)) return "Email addresses are held back inside the anonymous room.";
-  if (/(?:\+?\d[\s-]?){10,}/.test(text)) return "Phone numbers stay private until both people say yes.";
-  if (/https?:\/\/|instagram\.com|t\.me|wa\.me/i.test(text)) return "External links and social handles are blocked during the seven-minute chat.";
-  return null;
-}
 
 export function SafetyScreen() {
   const { state } = useStore();

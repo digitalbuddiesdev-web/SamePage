@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { sanitizePlainText } from "@/lib/safety";
 import { reportReasons } from "@/lib/sample";
 import { createClient } from "@/lib/supabase/server";
 
@@ -12,11 +14,21 @@ const reportSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit(`mod:${ip}`, 12, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Rate limit exceeded." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
+    }
+
     const json: unknown = await request.json();
     const parsed = reportSchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid report payload" }, { status: 400 });
     }
+    const cleanNote = sanitizePlainText(parsed.data.note, 1000);
 
     let persisted = false;
     const supabase = await createClient();
@@ -26,7 +38,7 @@ export async function POST(request: Request) {
         const { error } = await supabase.rpc("report_room", {
           p_room: parsed.data.roomId,
           p_reason: parsed.data.reason,
-          p_note: parsed.data.note,
+          p_note: cleanNote,
           p_phase: parsed.data.phase,
         });
         persisted = !error;
