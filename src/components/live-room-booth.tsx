@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { AnimatedSwitch } from "@/components/ui/animated-switch";
@@ -213,14 +212,18 @@ export function LiveRoomBooth() {
             data-speaking={typing ? "true" : undefined}
             data-lifted={blurLevel === 0 ? "true" : undefined}
           >
-            <Image
-              src={persona.aura === "indigo" ? "/art/character-male.jpg" : "/art/character-female.jpg"}
-              alt=""
-              fill
-              sizes="(max-width: 640px) 50vw, 260px"
+            <video
               className="booth-character-feed booth-character-breathe"
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              aria-label={`${persona.alias} behind the veil`}
               style={{ filter: `blur(${Math.round(blurLevel * 0.72)}px) saturate(${blurLevel === 0 ? 1.04 : 1.1})` }}
-            />
+            >
+              <source src={persona.aura === "indigo" ? "/art/Male-Animated-Character.mp4" : "/art/Female-Animated-Character.mp4"} type="video/mp4" />
+            </video>
             <div
               className="booth-veil-frost"
               style={{ opacity: Number((blurLevel / 28).toFixed(2)) }}
@@ -242,17 +245,21 @@ export function LiveRoomBooth() {
             data-speaking={micOn ? "true" : undefined}
             data-lifted={camOn && blurLevel === 0 ? "true" : undefined}
           >
-            <Image
-              src="/art/character-male.jpg"
-              alt=""
-              fill
-              sizes="(max-width: 640px) 50vw, 260px"
+            <video
               className="booth-character-feed booth-character-you booth-character-breathe"
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              aria-label="Your character behind the veil"
               style={{
-                filter: `blur(${camOn ? Math.round(blurLevel * 0.72) : 22}px)`,
-                opacity: camOn ? 0.96 : 0.34,
+                filter: `blur(${camOn ? Math.round(blurLevel * 0.72) : 20}px)`,
+                opacity: camOn ? 0.96 : 0.42,
               }}
-            />
+            >
+              <source src="/art/Male-Animated-Character.mp4" type="video/mp4" />
+            </video>
             <div
               className="booth-veil-frost"
               style={{ opacity: camOn ? Number((blurLevel / 28).toFixed(2)) : 0.85 }}

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { OrbField } from "@/components/orb-field";
 import { Sigil } from "@/components/sigil";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
@@ -277,18 +276,22 @@ export function VideoStage({
                 className={`video-self-feed ${mutualClear ? "veil-clear" : "veil-heavy"}`}
                 style={{ display: "none" }}
               />
-              <Image
-                src="/art/character-female.jpg"
-                alt=""
-                fill
-                sizes="(max-width: 640px) 100vw, 420px"
+              <video
                 className="booth-character-feed"
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                aria-label="Remote participant behind veil"
                 style={{
                   filter: mutualClear
                     ? "blur(0px) saturate(1.06)"
                     : `blur(${progressiveBlur}px) brightness(0.84)`,
                 }}
-              />
+              >
+                <source src="/art/Female-Animated-Character.mp4" type="video/mp4" />
+              </video>
               {!mutualClear && progressiveBlur > 8 ? <OrbField mode="orbit" /> : null}
               <div className="video-stranger-avatar">
                 <Sigil tone="rose" />
@@ -319,17 +322,23 @@ export function VideoStage({
             />
           ) : (
             <div className="video-off-state">
-              <Image
-                src="/art/character-male.jpg"
-                alt=""
-                fill
-                sizes="(max-width: 640px) 100vw, 420px"
+              <video
                 className="booth-character-feed"
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                aria-label="Your character behind veil"
                 style={{
-                  filter: mutualClear ? "blur(0px)" : "blur(18px) brightness(0.5)",
-                  opacity: mutualClear ? 0.92 : 0.45,
+                  filter: mutualClear
+                    ? "blur(0px) saturate(1.06)"
+                    : `blur(${progressiveBlur}px) brightness(0.68)`,
+                  opacity: mutualClear ? 0.94 : 0.56,
                 }}
-              />
+              >
+                <source src="/art/Male-Animated-Character.mp4" type="video/mp4" />
+              </video>
               <Sigil tone="lantern" />
               <p className="video-tile-name">You</p>
               <span className="meta">{mutualClear ? "Veil lifted" : "Camera off"}</span>

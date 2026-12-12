@@ -105,6 +105,5 @@ export type PreviewState = {
   history: NightRecord[];
   reports: ModerationReport[];
   doorOverride: "auto" | "open";
-  demoMode: boolean;
 };
 

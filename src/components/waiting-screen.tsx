@@ -30,22 +30,17 @@ export function WaitingScreen() {
 
   useEffect(() => {
     if (!hasProfile || state.night.phase !== "waiting") return;
-    if (state.night.roomId && !state.demoMode) {
+    if (state.night.roomId) {
       setPairFound(true);
       playChime("spark");
-      const enterId = window.setTimeout(() => beginRoom(), 700);
-      return () => window.clearTimeout(enterId);
+      return;
     }
-    const foundId = window.setTimeout(() => {
-      setPairFound(true);
-      playChime("spark");
-    }, 1100);
-    const enterId = window.setTimeout(() => beginRoom(), 1950);
-    return () => {
-      window.clearTimeout(foundId);
-      window.clearTimeout(enterId);
-    };
-  }, [hasProfile, state.night.phase, state.night.roomId, state.demoMode, beginRoom]);
+    let cancelled = false;
+    const check = async () => { if (!cancelled) await beginRoom(); };
+    void check();
+    const id = window.setInterval(() => void check(), 2500);
+    return () => { cancelled = true; window.clearInterval(id); };
+  }, [hasProfile, state.night.phase, state.night.roomId, beginRoom]);
 
   if (!hasProfile || state.night.phase !== "waiting") return null;
 
@@ -59,7 +54,7 @@ export function WaitingScreen() {
     >
       <div className="queue-copy panel">
         <StatusPill
-          label={pairFound ? "PAIR READY" : "NIGHTLY QUEUE · 9:00 PM"}
+          label={pairFound ? "PAIR READY" : "9:00 PM BLIND DATE · QUEUE"}
           tone={pairFound ? "rose" : "primary"}
         />
         <h1>
@@ -68,7 +63,7 @@ export function WaitingScreen() {
         <p className="lede">
           {pairFound
             ? "Connecting your anonymous room now. Seven minutes, zero names or photos."
-            : "Stay right here. We're matching you with one compatible person for tonight's seven-minute room."}
+            : "Stay right here. We're matching you with one compatible person for the 9:00 PM blind-date room."}
         </p>
         <PairingMarks />
         <p className="queue-status" aria-live="polite">
@@ -85,7 +80,7 @@ export function WaitingScreen() {
               className="feature-link"
               onClick={() => setWarmupIdx((i) => (i + 1) % prompts.length)}
             >
-              Shuffle &rarr;
+              Shuffle →
             </button>
           </div>
           <p className="quiet">&ldquo;{prompts[warmupIdx]}&rdquo;</p>

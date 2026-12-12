@@ -11,6 +11,7 @@ export function MotionArtCard({
   aspect = "square",
   priority = false,
   floatMode = "drift",
+  poster,
 }: {
   src: string;
   alt: string;
@@ -19,29 +20,44 @@ export function MotionArtCard({
   aspect?: "square" | "portrait" | "wide";
   priority?: boolean;
   floatMode?: "drift" | "breathe" | "none";
+  poster?: string;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const [visible, setVisible] = useState(false);
+  const [inView, setInView] = useState(false);
+  const isVideo = /\.(mp4|webm)(\?|$)/i.test(src);
 
   useEffect(() => {
     const el = cardRef.current;
     if (!el) return;
     if (typeof IntersectionObserver === "undefined") {
       setVisible(true);
+      setInView(true);
       return;
     }
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setVisible(true);
-          io.disconnect();
-        }
+        const entry = entries[0];
+        if (!entry) return;
+        setInView(entry.isIntersecting);
+        if (entry.isIntersecting) setVisible(true);
       },
-      { threshold: 0.14 }
+      { threshold: 0.14, rootMargin: "120px 0px" }
     );
     io.observe(el);
     return () => io.disconnect();
   }, []);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (inView) {
+      void v.play().catch(() => {});
+    } else {
+      v.pause();
+    }
+  }, [inView, visible]);
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     const el = cardRef.current;
@@ -76,14 +92,30 @@ export function MotionArtCard({
       onPointerLeave={handlePointerLeave}
     >
       <div className="motion-art-inner">
-        <Image
-          src={src}
-          alt={alt}
-          fill
-          priority={priority}
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 460px"
-          className="motion-art-img"
-        />
+        {isVideo ? (
+          <video
+            ref={videoRef}
+            className="motion-art-img motion-art-video"
+            muted
+            loop
+            playsInline
+            autoPlay
+            preload="metadata"
+            poster={poster}
+            aria-label={alt}
+          >
+            {visible ? <source src={src} type="video/mp4" /> : null}
+          </video>
+        ) : (
+          <Image
+            src={src}
+            alt={alt}
+            fill
+            priority={priority}
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 460px"
+            className="motion-art-img"
+          />
+        )}
         <div className="motion-art-glare" aria-hidden="true" />
         <div className="motion-art-veil-sheen" aria-hidden="true" />
         {badge ? <span className="motion-art-badge">{badge}</span> : null}

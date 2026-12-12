@@ -54,7 +54,7 @@ function ArrowIcon() {
 export function TonightScreen() {
   const router = useRouter();
   const door = useServerDoor();
-  const { state, joinQueue, resetNight, setDoorOverride, setDemoMode, saveProfile } = useStore();
+  const { state, joinQueue, resetNight, setDoorOverride } = useStore();
   const { profile, night, doorOverride } = state;
   const [selectedMode, setSelectedMode] = useState<RoomMode>(night.mode ?? "text");
   const [revealStage, setRevealStage] = useState<"logo" | "expand" | "ready">("logo");
@@ -62,7 +62,7 @@ export function TonightScreen() {
 
   const phase = night.phase;
   const activePartner = getPartnerById(night.partnerId);
-  const doorOpen = state.demoMode || door.open || doorOverride === "open";
+  const doorOpen = door.open || doorOverride === "open";
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -106,26 +106,8 @@ export function TonightScreen() {
 
   function enter() {
     if (!profile) {
-      if (state.demoMode) {
-        saveProfile({
-          name: "Demo Guest",
-          email: "",
-          dateOfBirth: "1998-06-15",
-          gender: "Woman",
-          seeking: ["Man", "Woman", "Nonbinary"],
-          ageMin: 21,
-          ageMax: 40,
-          intention: "Friendship first",
-          city: "Bengaluru",
-          interests: ["Coffee", "Music", "Travel"],
-          bio: "Here to see how Same Page feels.",
-          photos: [],
-          wavelength: { deck: {}, scenarios: {}, dailyQuestion: "" },
-        });
-      } else {
-        router.push(`/onboarding?next=waiting&mode=${selectedMode}`);
-        return;
-      }
+      router.push(`/onboarding?next=waiting&mode=${selectedMode}`);
+      return;
     }
     joinQueue(selectedMode);
     router.push("/waiting");
@@ -162,6 +144,7 @@ export function TonightScreen() {
               style={{ width: "100%", height: "100%", aspectRatio: "auto" }}
             />
             <div className="portal-horizon-mask" aria-hidden="true" />
+            <div className="portal-film-grain" aria-hidden="true" />
           </div>
 
           <div className="portal-editorial-grid portal-editorial-clean">
@@ -181,8 +164,7 @@ export function TonightScreen() {
                 Anonymous text or veiled video at 9:00 PM IST. Names and profiles unlock only{" "}
                 <span className="hero-highlight-underline">when you both say yes.</span>
               </p>
-              {state.demoMode ? <p className="phase-note">Demo mode is on — the room uses a stand-in persona for showcase.</p> : null}
-              {phase === "waiting" ? <p className="phase-note" aria-live="polite">You’re in the queue.</p> : null}
+              {phase === "waiting" ? <p className="phase-note" aria-live="polite">You&rsquo;re in the queue.</p> : null}
               {phase === "room" ? <p className="phase-note">Your seven-minute room is live.</p> : null}
               {phase === "reveal" ? <p className="phase-note">Your private decision is ready.</p> : null}
               {phase === "matched" ? <p className="phase-note">You both chose to reveal.</p> : null}
@@ -218,41 +200,33 @@ export function TonightScreen() {
                   offIcon="•"
                 />
               </label>
-              <label className="switch-row-label" htmlFor="demo-mode-switch">
-                <span>{state.demoMode ? "Demo mode on" : "Demo mode"}</span>
-                <AnimatedSwitch
-                  id="demo-mode-switch"
-                  size="sm"
-                  checked={state.demoMode}
-                  onCheckedChange={setDemoMode}
-                  ariaLabel="Enable demo mode"
-                  onIcon="?"
-                  offIcon=""
-                />
-              </label>
+
             </aside>
 
             {/* Bottom-Right: Decluttered Glass Action Dock (Bottom-Left Left Clear for Ring!) */}
             <div className="portal-zone-dock">
               {phase === "idle" ? (
-                <div className="portal-segment" role="group" aria-label="Choose room mode">
-                  <button
-                    type="button"
-                    className="portal-segment-btn"
-                    aria-pressed={selectedMode === "text"}
-                    onClick={() => setSelectedMode("text")}
-                  >
-                    Anonymous text
-                  </button>
-                  <button
-                    type="button"
-                    className="portal-segment-btn"
-                    aria-pressed={selectedMode === "video"}
-                    onClick={() => setSelectedMode("video")}
-                  >
-                    Veiled video
-                  </button>
-                </div>
+                <>
+                  <span className="meta portal-dock-label">Choose a room</span>
+                  <div className="portal-segment" role="group" aria-label="Choose room mode">
+                    <button
+                      type="button"
+                      className="portal-segment-btn"
+                      aria-pressed={selectedMode === "text"}
+                      onClick={() => setSelectedMode("text")}
+                    >
+                      Anonymous text
+                    </button>
+                    <button
+                      type="button"
+                      className="portal-segment-btn"
+                      aria-pressed={selectedMode === "video"}
+                      onClick={() => setSelectedMode("video")}
+                    >
+                      Veiled video
+                    </button>
+                  </div>
+                </>
               ) : null}
 
               <div className="portal-dock-actions">
@@ -268,7 +242,7 @@ export function TonightScreen() {
                       </span>
                       <span className="btn-arrow"><ArrowIcon /></span>
                     </button>
-                    <Link className="btn-ghost" href="/instant">
+                    <Link className="btn-ghost portal-cta-secondary" href="/instant">
                       Instant chat (no login)
                     </Link>
                   </>

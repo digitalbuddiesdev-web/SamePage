@@ -23,3 +23,5 @@ supabase/.temp/
 client-screenshots/
 Same-Page-Client-UI-Showcase.pdf
 public/originkit/hero-03/
+
+.vercel

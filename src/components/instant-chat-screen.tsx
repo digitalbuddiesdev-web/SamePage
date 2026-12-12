@@ -578,7 +578,7 @@ export function InstantChatScreen() {
                 Start anonymous chat &rarr;
               </button>
               <Link href="/onboarding" className="btn-ghost">
-                Or build a 9 PM profile
+                Build your profile
               </Link>
             </div>
           </motion.div>

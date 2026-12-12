@@ -54,7 +54,7 @@ export function RevealScreen() {
 
   useEffect(() => {
     const roomId = state.night.roomId;
-    if (!roomId || state.demoMode || state.night.phase !== "reveal" || !state.night.yourVote) return;
+    if (!roomId || state.night.phase !== "reveal" || !state.night.yourVote) return;
     const supabase = createSupabaseClient();
     if (!supabase) return;
     let active = true;
@@ -79,7 +79,7 @@ export function RevealScreen() {
       active = false;
       window.clearInterval(id);
     };
-  }, [state.night.roomId, state.night.phase, state.night.yourVote, state.demoMode, sharedSignals]);
+  }, [state.night.roomId, state.night.phase, state.night.yourVote, sharedSignals]);
 
   if (!allowed) return null;
 

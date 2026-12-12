@@ -1,35 +1,31 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, JetBrains_Mono, Manrope } from "next/font/google";
+import { Cormorant_Garamond, Inter } from "next/font/google";
 import { Shell } from "@/components/shell";
 import { StoreProvider } from "@/lib/store";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({
+const display = Cormorant_Garamond({
   subsets: ["latin"],
   variable: "--font-display-face",
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
   display: "swap",
 });
 
-const body = Manrope({
+const body = Inter({
   subsets: ["latin"],
   variable: "--font-body-face",
   display: "swap",
 });
 
-const mono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono-face",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
-  title: "Same Page — 9:00 PM IST Mystery Room",
+  title: "Same Page - anonymous conversations, any time",
   description:
-    "Discover chemistry before discovering the person. A nightly 9:00 PM IST room: seven minutes, two strangers, one mutual decision.",
+    "Anonymous, conversation-first connection, open 24/7. Drop into instant chat now, or join the nightly 9:00 PM IST blind-date room: seven minutes, one stranger, a mutual reveal.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#07080f",
+  themeColor: "#070910",
   colorScheme: "dark",
   viewportFit: "cover",
 };
@@ -38,7 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${display.variable} ${body.variable} ${mono.variable}`}
+      className={`${display.variable} ${body.variable}`}
     >
       <body className="app-background">
         <StoreProvider>

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   MotionArtCard,
   RitualOrbitGraphic,
@@ -115,6 +115,34 @@ export function FeatureShowcase() {
   const [customDraft, setCustomDraft] = useState("");
   const [yourVote, setYourVote] = useState<"yes" | "no">("yes");
   const [theirVote, setTheirVote] = useState<"yes" | "no">("yes");
+  const [activeBeat, setActiveBeat] = useState(0);
+
+  const ritualBeats = [
+    {
+      num: "01",
+      title: "Shared wavelength",
+      short: "Answer a few prompts so the room starts warm.",
+      detail: "Your private answers match you with someone who shares your rhythm before either of you sees a photo.",
+      badge: "9:00 PM IST — MATCHING",
+      caption: "Compatibility before swiping.",
+    },
+    {
+      num: "02",
+      title: "Veiled 7-min room",
+      short: "Text or blurred video, anonymous by default.",
+      detail: "Seven focused minutes with no endless scroll. Contact details stay protected while the chemistry builds.",
+      badge: "9:00 PM IST — VEILED",
+      caption: "Conversation before photos.",
+    },
+    {
+      num: "03",
+      title: "Mutual-only reveal",
+      short: "Profiles open only when both people say yes.",
+      detail: "Independent voting means zero rejection exposure. Say yes together and the veil lifts immediately.",
+      badge: "9:07 PM IST — REVEAL",
+      caption: "Two yesses unlock everything.",
+    },
+  ] as const;
 
   const activeCard = studioCards[activeIndex];
 
@@ -157,47 +185,52 @@ export function FeatureShowcase() {
   return (
     <div className="product-showcase portal-showcase" id="experience">
       {/* 0. Editorial 3D Human & Custom Motion Graphic Story Band */}
-      <ScrollReveal variant="rise">
+      <ScrollReveal variant="curtain">
         <section className="editorial-art-band panel" aria-label="How the nightly veil works">
-        <div className="editorial-art-visual">
-          <MotionArtCard
-            src="/art/human-room-duo.jpg"
-            alt="Two 3D stylized strangers talking calmly across a frosted glass veil at night"
-            badge="9:00 PM IST · VEILED"
-            caption="Conversation before photos."
-            aspect="square"
-            floatMode="drift"
-            priority
-          />
-        </div>
+          <div className="editorial-art-visual">
+            <MotionArtCard
+              src="/art/Animated_3D_character_in_veil.mp4"
+              alt="Two 3D stylized strangers talking calmly across a frosted glass veil at night"
+              badge={ritualBeats[activeBeat].badge}
+              caption={ritualBeats[activeBeat].caption}
+              aspect="square"
+              floatMode="drift"
+              priority
+            />
+          </div>
 
-        <div className="editorial-art-copy">
-          <div className="editorial-art-orbit-row">
-            <RitualOrbitGraphic />
-            <div>
-              <span className="meta">THREE-BEAT RITUAL</span>
-              <h2>Meet behind the veil before you ever trade names.</h2>
+          <div className="editorial-art-copy">
+            <div className="editorial-art-orbit-row band-reveal band-delay-2">
+              <RitualOrbitGraphic />
+              <div>
+                <span className="meta">THE 9:00 PM RITUAL</span>
+                <h2>Meet behind the veil before you ever trade names.</h2>
+              </div>
+            </div>
+
+            <p className="lede band-reveal band-delay-3">
+              {ritualBeats[activeBeat].detail}
+            </p>
+
+            <div className="editorial-beat-pills" role="tablist" aria-label="How it unfolds">
+              {ritualBeats.map((beat, idx) => (
+                <button
+                  key={beat.num}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeBeat === idx}
+                  className={`editorial-beat-item editorial-beat-btn ${activeBeat === idx ? "is-active" : ""}`}
+                  onClick={() => setActiveBeat(idx)}
+                  onMouseEnter={() => setActiveBeat(idx)}
+                >
+                  <span>{beat.num}</span>
+                  <strong>{beat.title}</strong>
+                  <small>{beat.short}</small>
+                </button>
+              ))}
             </div>
           </div>
-          <p className="lede">
-            Hover or tap the artwork to feel the frosted glass shift. Every night at 9:00 PM IST, two strangers meet in a calm seven-minute room where presence matters more than a profile grid.
-          </p>
-          <div className="editorial-beat-pills">
-            <div className="editorial-beat-item">
-              <span>01</span>
-              <strong>Shared wavelength</strong>
-            </div>
-            <div className="editorial-beat-item">
-              <span>02</span>
-              <strong>Veiled 7-min room</strong>
-            </div>
-            <div className="editorial-beat-item">
-              <span>03</span>
-              <strong>Mutual-only reveal</strong>
-            </div>
-          </div>
-        </div>
-      </section>
+        </section>
       </ScrollReveal>
 
       {/* 1. Concept A: Full-Width Live Booth Console */}
@@ -238,44 +271,63 @@ export function FeatureShowcase() {
                     className={`wavelength-tab ${isSelected ? "is-active" : ""}`}
                     onClick={() => setActiveIndex(idx)}
                   >
-                    <span>0{idx + 1}</span>
-                    <strong>{card.vibeTag}</strong>
+                    {isSelected ? (
+                      <motion.span
+                        layoutId="wavelength-active-tab"
+                        className="wavelength-tab-glide"
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <span className="wavelength-tab-num">0{idx + 1}</span>
+                    <strong className="wavelength-tab-title">{card.vibeTag}</strong>
                     {hasAnswer ? <i className="wavelength-tab-dot" aria-hidden="true" /> : null}
                   </button>
                 );
               })}
             </div>
 
-            <div className="wavelength-active-prompt" role="tabpanel">
-              <div className="wavelength-prompt-meta">
-                <span className="meta">{activeCard.tag}</span>
-                <span className="meta">{answeredCount}/{studioCards.length} synced to your profile</span>
-              </div>
-              <h3>{activeCard.question}</h3>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={activeCard.id}
+                className="wavelength-active-prompt"
+                role="tabpanel"
+                initial={{ opacity: 0, x: 14, filter: "blur(3px)" }}
+                animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, x: -14, filter: "blur(3px)" }}
+                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <div className="wavelength-prompt-meta">
+                  <span className="meta">{activeCard.tag}</span>
+                  <span className="meta">{answeredCount}/{studioCards.length} synced to your profile</span>
+                </div>
+                <h3>{activeCard.question}</h3>
 
-              <div className="wavelength-options-grid">
-                {activeCard.options.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    className="chip deck-option"
-                    aria-pressed={currentSelection === option}
-                    onClick={() => pick(activeCard, option)}
-                  >
-                    {option}
-                  </button>
-                ))}
-                {isCustomSelection ? (
-                  <button
-                    type="button"
-                    className="chip deck-option"
-                    aria-pressed="true"
-                    onClick={() => pick(activeCard, currentSelection)}
-                  >
-                    Custom: {currentSelection}
-                  </button>
-                ) : null}
-              </div>
+                <div className="wavelength-options-grid">
+                  {activeCard.options.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      className="chip deck-option"
+                      aria-pressed={currentSelection === option}
+                      onClick={() => pick(activeCard, option)}
+                    >
+                      {option}
+                    </button>
+                  ))}
+                  {isCustomSelection ? (
+                    <button
+                      type="button"
+                      className="chip deck-option"
+                      aria-pressed="true"
+                      onClick={() => pick(activeCard, currentSelection)}
+                    >
+                      Custom: {currentSelection}
+                    </button>
+                  ) : null}
+                </div>
+              </motion.div>
+            </AnimatePresence>
 
               <form className="wavelength-custom-form" onSubmit={commitCustom}>
                 <input
@@ -290,7 +342,6 @@ export function FeatureShowcase() {
                   Save pick
                 </button>
               </form>
-            </div>
           </div>
 
           {/* Right: Live 9 PM Resonance & Icebreaker Preview */}
@@ -305,8 +356,8 @@ export function FeatureShowcase() {
 
             <div className="wavelength-preview-art">
               <MotionArtCard
-                src="/art/human-wavelength.jpg"
-                alt="3D stylized person with headphones and a warm cup of chai surrounded by glowing floating shapes"
+                src="/art/Animated_boy_chatting_on_smartphone.mp4"
+                alt="3D stylized person chatting on a phone with a warm, relaxed mood"
                 badge="LIVE SIGNAL"
                 aspect="wide"
                 floatMode="breathe"
@@ -350,14 +401,20 @@ export function FeatureShowcase() {
             className="reveal-visual reveal-characters-stage"
             data-outcome={yourVote === "yes" && theirVote === "yes" ? "mutual" : "quiet"}
           >
+            <div className="reveal-shutter-left" aria-hidden="true" />
+            <div className="reveal-shutter-right" aria-hidden="true" />
             <div className="reveal-char-card reveal-char-match">
-              <Image
-                src="/art/character-female.jpg"
-                alt="Female character behind the veil"
-                fill
-                sizes="140px"
+              <video
                 className="reveal-char-img"
-              />
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                aria-label="Female character behind the veil"
+              >
+                <source src="/art/Female-Animated-Character.mp4" type="video/mp4" />
+              </video>
               <span className="reveal-char-tag">
                 {yourVote === "yes" && theirVote === "yes" ? "KAVYA" : "STRANGER"}
               </span>
@@ -371,13 +428,17 @@ export function FeatureShowcase() {
             </div>
 
             <div className="reveal-char-card reveal-char-you">
-              <Image
-                src="/art/character-male.jpg"
-                alt="Male character silhouette"
-                fill
-                sizes="140px"
+              <video
                 className="reveal-char-img"
-              />
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                aria-label="Male character silhouette"
+              >
+                <source src="/art/Male-Animated-Character.mp4" type="video/mp4" />
+              </video>
               <span className="reveal-char-tag">YOU</span>
             </div>
 
@@ -494,21 +555,36 @@ export function FeatureShowcase() {
       </section>
       </ScrollReveal>
 
-      {/* 4. Interactive Safety & Privacy Showcase */}
+      {/* 5. Back-Cover Conversion Anchor + Privacy Pillars */}
       <ScrollReveal variant="rise">
-        <section className="portal-safety-section panel" aria-labelledby="safety-bar-title">
-        <div className="portal-safety-head">
-          <div className="portal-safety-title-wrap">
-            <SafetyPrismGraphic size={42} />
+        <section className="portal-safety-section portal-backcover panel" aria-labelledby="safety-bar-title">
+          <div className="backcover-cta-band">
             <div>
-              <span className="meta">PRIVACY BY DESIGN</span>
-              <h2 id="safety-bar-title">Built to stay private until you both say yes.</h2>
+              <span className="meta">TONIGHT · 9:00 PM IST</span>
+              <h2 className="backcover-headline">Show up at 9:00 PM. Leave the swiping behind.</h2>
+            </div>
+            <div className="actions">
+              <Link className="btn backcover-cta-btn" href="/onboarding?next=waiting">
+                Enter tonight&rsquo;s room &rarr;
+              </Link>
+              <Link className="btn-ghost" href="/instant">
+                Try Instant Chat
+              </Link>
             </div>
           </div>
-          <Link className="btn-ghost" href="/safety">
-            Safety &amp; Trust &rarr;
-          </Link>
-        </div>
+
+          <div className="portal-safety-head">
+            <div className="portal-safety-title-wrap">
+              <SafetyPrismGraphic size={42} />
+              <div>
+                <span className="meta">PRIVACY BY DESIGN</span>
+                <h2 id="safety-bar-title">Built to stay private until you both say yes.</h2>
+              </div>
+            </div>
+            <Link className="btn-ghost" href="/safety">
+              Safety &amp; Trust &rarr;
+            </Link>
+          </div>
 
         <div className="portal-safety-pillars">
           <article className="portal-safety-pillar">

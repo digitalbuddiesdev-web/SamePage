@@ -35,7 +35,7 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
     }
     setSubmitting(false);
     dialogRef.current?.close();
-    reportAndLeave(reason, note);
+    if (!state.night.roomId) reportAndLeave(reason, note);
     onClose();
     router.push("/reveal");
   }

@@ -92,7 +92,7 @@ export function SafetyScreen() {
             {state.reports.map((report) => (
               <article key={report.id} className="panel">
                 <p className="meta">
-                  {new Date(report.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} � Phase: {report.phase}
+                  {new Date(report.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} / Phase: {report.phase}
                 </p>
                 <h3>{report.reason}</h3>
                 {report.note ? <p>{report.note}</p> : <p className="quiet">No additional note provided.</p>}
