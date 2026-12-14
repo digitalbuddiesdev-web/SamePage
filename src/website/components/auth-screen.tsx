@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { MotionArtCard, SafetyPrismGraphic } from "@/website/components/art-showcase";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 
-type Mode = "signin" | "signup" | "magic";
+type Mode = "signin" | "signup";
 type Status = "idle" | "busy" | "sent" | "error";
 
 export function AuthScreen() {
@@ -85,20 +85,6 @@ export function AuthScreen() {
       setMessage("Account created! Check your email to confirm, or sign in once confirmed.");
       return;
     }
-
-    // Optional magic link flow
-    const origin = window.location.origin;
-    const { error } = await supabase.auth.signInWithOtp({
-      email: cleanEmail,
-      options: { emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}` },
-    });
-    if (error) {
-      setStatus("error");
-      setMessage(error.message);
-      return;
-    }
-    setStatus("sent");
-    setMessage("Magic link sent. Check your inbox (and spam folder).");
   }
 
   async function handleSignOut() {
@@ -114,7 +100,7 @@ export function AuthScreen() {
       <div className="auth-studio-grid">
         <div className="auth-card panel">
           <span className="meta">
-            {mode === "signin" ? "DIRECT SIGN-IN" : mode === "signup" ? "CREATE ACCOUNT · 30 SECONDS" : "EMAIL MAGIC LINK"}
+            {mode === "signin" ? "DIRECT SIGN-IN" : "CREATE ACCOUNT · 30 SECONDS"}
           </span>
           <h1 id="auth-title">
             {signedInEmail
@@ -155,9 +141,6 @@ export function AuthScreen() {
                 <button type="button" role="tab" aria-selected={mode === "signup"} className="portal-segment-btn" onClick={() => { setMode("signup"); setStatus("idle"); setMessage(null); }}>
                   Create account
                 </button>
-                <button type="button" role="tab" aria-selected={mode === "magic"} className="portal-segment-btn" onClick={() => { setMode("magic"); setStatus("idle"); setMessage(null); }}>
-                  Magic link
-                </button>
               </div>
 
               <form className="auth-form" onSubmit={handleSubmit}>
@@ -189,44 +172,40 @@ export function AuthScreen() {
                   />
                 </div>
 
-                {mode !== "magic" ? (
-                  <div className="field">
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <label htmlFor="auth-password">Password</label>
-                      <button
-                        type="button"
-                        className="feature-link"
-                        style={{ background: "none", border: 0, padding: 0, fontSize: 12, cursor: "pointer" }}
-                        onClick={() => setShowPassword((v) => !v)}
-                      >
-                        {showPassword ? "Hide" : "Show"}
-                      </button>
-                    </div>
-                    <input
-                      id="auth-password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                      placeholder={mode === "signup" ? "At least 6 characters" : "Enter your password"}
-                      required
-                      minLength={6}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
+                <div className="field">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <label htmlFor="auth-password">Password</label>
+                    <button
+                      type="button"
+                      className="feature-link"
+                      style={{ background: "none", border: 0, padding: 0, fontSize: 12, cursor: "pointer" }}
+                      onClick={() => setShowPassword((v) => !v)}
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
                   </div>
-                ) : null}
+                  <input
+                    id="auth-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                    placeholder={mode === "signup" ? "At least 6 characters" : "Enter your password"}
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </div>
 
                 <button
                   className="btn"
                   type="submit"
-                  disabled={!email.trim() || (mode !== "magic" && !password) || status === "busy"}
+                  disabled={!email.trim() || !password || status === "busy"}
                 >
                   {status === "busy"
                     ? "Please wait..."
                     : mode === "signin"
                       ? "Sign in"
-                      : mode === "signup"
-                        ? "Create account & continue"
-                        : "Send magic link"}
+                      : "Create account & continue"}
                 </button>
 
                 {message ? <p className={status === "error" ? "field-error" : "field-hint"} role="status">{message}</p> : null}
@@ -260,7 +239,7 @@ export function AuthScreen() {
             <ul className="onboarding-trust-list">
               <li>
                 <strong>Direct email &amp; password</strong>
-                <span className="quiet">Sign in or create your account in seconds with Supabase Auth — magic links remain optional.</span>
+                <span className="quiet">Sign in or create your account in seconds with Supabase Auth.</span>
               </li>
               <li>
                 <strong>Instant chat stays no-login</strong>
