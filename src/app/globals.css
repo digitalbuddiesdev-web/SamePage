@@ -7457,7 +7457,30 @@ video.reveal-char-img {
 .instant-room-wrap {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
+  width: min(860px, 100%);
+  margin: 0 auto;
+}
+
+.instant-room-wrap .instant-chat-box {
+  min-height: clamp(500px, calc(100svh - 170px), 740px);
+}
+
+.instant-chat-box {
+  padding: clamp(16px, 2.2vw, 24px);
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background:
+    radial-gradient(90% 60% at 15% 0%, rgba(114, 127, 255, 0.1), transparent 60%),
+    radial-gradient(70% 50% at 90% 100%, rgba(255, 127, 196, 0.08), transparent 65%),
+    rgba(12, 15, 26, 0.9);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 60px -30px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(22px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .instant-chat-bar {
@@ -7465,8 +7488,8 @@ video.reveal-char-img {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 16px;
-  padding-bottom: 14px;
+  gap: 10px 14px;
+  padding-bottom: 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -7475,7 +7498,7 @@ video.reveal-char-img {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .instant-mutual-banner {
@@ -7484,58 +7507,72 @@ video.reveal-char-img {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px;
-  border-radius: var(--rad-lg);
-  background: rgba(114, 127, 255, 0.16);
-  box-shadow: 0 0 0 1px rgba(255, 127, 196, 0.5);
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(114, 127, 255, 0.18), rgba(255, 127, 196, 0.12));
+  border: 1px solid rgba(255, 127, 196, 0.45);
 }
 
 .instant-transcript {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-height: 280px;
-  max-height: 420px;
+  flex: 1 1 auto;
+  min-height: 260px;
+  max-height: clamp(320px, 52svh, 540px);
   overflow-y: auto;
-  padding: 6px 4px;
+  padding: 14px 12px;
+  border-radius: 18px;
+  background: rgba(6, 8, 16, 0.46);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
 
 .instant-msg {
-  max-width: 78%;
+  max-width: 74%;
   padding: 10px 14px;
   border-radius: 16px;
   display: flex;
   flex-direction: column;
   gap: 3px;
-  animation: booth-msg-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  line-height: 1.46;
+  animation: booth-msg-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .instant-msg small {
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--fg-muted);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(219, 226, 244, 0.52);
 }
 
 .instant-msg.is-you {
   align-self: flex-end;
-  background: rgba(114, 127, 255, 0.24);
-  border: 1px solid rgba(114, 127, 255, 0.45);
+  border-bottom-right-radius: 5px;
+  background: linear-gradient(145deg, rgba(114, 127, 255, 0.34), rgba(114, 127, 255, 0.2));
+  border: 1px solid rgba(114, 127, 255, 0.48);
   color: #ffffff;
 }
 
 .instant-msg.is-them {
   align-self: flex-start;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #f6f7fb;
+  border-bottom-left-radius: 5px;
+  background: rgba(255, 255, 255, 0.065);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f3f5fc;
 }
 
 .instant-msg.is-system {
   align-self: center;
-  max-width: 100%;
-  background: transparent;
-  color: var(--fg-muted);
-  font-size: 13px;
+  max-width: 92%;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: rgba(219, 226, 244, 0.64);
+  font-size: 12px;
   text-align: center;
 }
 
@@ -7547,13 +7584,20 @@ video.reveal-char-img {
 .instant-composer input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 46px;
-  padding: 0 16px;
+  min-height: 48px;
+  padding: 0 18px;
   border-radius: var(--rad-pill);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(7, 8, 15, 0.65);
+  background: rgba(6, 8, 16, 0.72);
   color: var(--fg-primary);
   font-size: 14.5px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.instant-composer input:focus {
+  outline: none;
+  border-color: var(--bg-accent-primary);
+  box-shadow: 0 0 0 3px rgba(114, 127, 255, 0.2);
 }
 
 @media (max-width: 640px) {
@@ -8056,14 +8100,61 @@ video.reveal-char-img {
 /* Classic Omegle 2-Column Video Split + Creative Veil Peel Twist */
 .omegle-split-layout {
   display: grid;
-  grid-template-columns: minmax(290px, 0.88fr) minmax(0, 1.15fr);
+  grid-template-columns: minmax(320px, 0.9fr) minmax(0, 1.28fr);
   gap: 18px;
   align-items: stretch;
+  min-height: clamp(540px, calc(100svh - 156px), 780px);
 }
 
 .omegle-video-col {
   display: flex;
   flex-direction: column;
+  gap: 12px;
+}
+
+.omegle-chat-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.omegle-transcript {
+  flex: 1 1 auto;
+  max-height: none;
+}
+
+@media (max-width: 900px) {
+  .omegle-split-layout {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .omegle-chat-col {
+    min-height: 420px;
+  }
+  .instant-room-wrap .instant-chat-box {
+    min-height: 460px;
+  }
+}
+
+@media (max-width: 640px) {
+  .instant-chat-box {
+    padding: 12px;
+    border-radius: 20px;
+    gap: 10px;
+  }
+  .instant-transcript {
+    min-height: 240px;
+    padding: 10px;
+    border-radius: 14px;
+  }
+  .instant-msg {
+    max-width: 88%;
+    font-size: 14px;
+  }
+  .omegle-composer-bar {
+    grid-template-columns: 74px minmax(0, 1fr) 70px;
+    gap: 6px;
+  }
 }
 
 .video-stage.is-omegle-stack {
