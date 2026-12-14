@@ -135,10 +135,27 @@ export function TonightScreen() {
               {phase === "closed" ? <p className="phase-note">Tonight is closed. No name was revealed{night.reported ? "; report recorded." : "."}</p> : null}
             </div>
 
-            <aside className="portal-zone-clock portal-clock-minimal" aria-label="Tonight's 9 PM IST schedule">
-              <p className="portal-clock-num">9:00</p>
-              <div className="portal-clock-meta"><strong>PM · IST</strong><span>{doorOpen ? (door.open ? "Room is open" : "Simulated 9 PM") : `${formatLead(door.untilNine)} left`}</span></div>
-              <label className="switch-row-label" htmlFor="sim-9pm-switch">
+            <aside
+              className={`portal-zone-clock hero-clock-v2 ${doorOpen ? "is-open" : ""}`}
+              aria-label="Tonight's 9 PM IST schedule"
+            >
+              <span className="hero-clock-eyebrow">
+                <i aria-hidden="true" />
+                {doorOpen ? (door.open ? "DOOR OPEN" : "SIMULATED OPEN") : "NIGHTLY DOOR"}
+              </span>
+
+              <div className="hero-clock-time-row">
+                <span className="hero-clock-digits">9:00</span>
+                <span className="hero-clock-tz">PM<br />IST</span>
+              </div>
+
+              <span className="hero-clock-countdown" aria-live="polite">
+                {doorOpen ? (door.open ? "Live right now" : "Previewing 9 PM") : `${formatLead(door.untilNine)} left`}
+              </span>
+
+              <div className="hero-clock-divider" aria-hidden="true" />
+
+              <label className="hero-clock-switch" htmlFor="sim-9pm-switch">
                 <span>{doorOverride === "open" ? "Live clock" : "Simulate 9 PM"}</span>
                 <AnimatedSwitch id="sim-9pm-switch" size="sm" checked={doorOverride === "open"} onCheckedChange={(checked) => setDoorOverride(checked ? "open" : "auto")} ariaLabel="Simulate 9 PM door open" onIcon="●" offIcon="○" />
               </label>
