@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { RoomMiniGame } from "@/website/components/room-minigame";
-import { AnimatedSwitch } from "@/website/components/ui/animated-switch";
 import { LiveKitVeiledStage } from "@/website/components/livekit-veiled-stage";
 import { VideoStage } from "@/website/components/video-stage";
 import { detectContactDetail } from "@/lib/safety";
@@ -58,7 +57,9 @@ export function InstantChatScreen() {
   const [myAlias] = useState(() => ALIASES[Math.floor(Math.random() * ALIASES.length)]);
   const [selectedInterests, setSelectedInterests] = useState<string[]>(["Night walks", "Coffee"]);
   const [customTag, setCustomTag] = useState("");
-  const [videoMode, setVideoMode] = useState(false);
+  const [chatMode, setChatMode] = useState<"text" | "veiled" | "video">("text");
+  const videoMode = chatMode !== "text";
+  const isNormalVideo = chatMode === "video";
 
   const [phase, setPhase] = useState<InstantPhase>("lobby");
   const [onlineCount, setOnlineCount] = useState(1);
@@ -518,77 +519,110 @@ export function InstantChatScreen() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
-            className="instant-lobby panel"
+            className="instant-lobby instant-lobby-v2 panel"
           >
-            <div className="instant-lobby-top">
-              <div>
-                <h2>What do you want to talk about?</h2>
-                <p className="quiet">
-                  Pick up to 6 interest tags. We match you with someone sharing a tag first, or any live stranger after a few seconds.
-                </p>
+            {/* Step 1: Simple 3-way Mode Picker */}
+            <div className="instant-section-block">
+              <div className="instant-section-label">
+                <span className="meta">1 · CHOOSE MODE</span>
               </div>
-              <label className="switch-row-label" htmlFor="instant-video-switch">
-                <span>{videoMode ? "Veiled video + text" : "Text only"}</span>
-                <AnimatedSwitch
-                  id="instant-video-switch"
-                  size="md"
-                  checked={videoMode}
-                  onCheckedChange={setVideoMode}
-                  ariaLabel="Enable veiled video for instant chat"
-                  onIcon="◉"
-                  offIcon="✎"
-                />
-              </label>
+              <div className="instant-mode-grid" role="radiogroup" aria-label="Chat mode">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={chatMode === "text"}
+                  className={`instant-mode-card ${chatMode === "text" ? "is-active" : ""}`}
+                  onClick={() => setChatMode("text")}
+                >
+                  <span className="instant-mode-icon" aria-hidden="true">✎</span>
+                  <strong>Text only</strong>
+                  <small>Fast anonymous chat</small>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={chatMode === "veiled"}
+                  className={`instant-mode-card ${chatMode === "veiled" ? "is-active" : ""}`}
+                  onClick={() => setChatMode("veiled")}
+                >
+                  <span className="instant-mode-icon" aria-hidden="true">◐</span>
+                  <strong>Veiled video</strong>
+                  <small>Blurred until mutual yes</small>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={chatMode === "video"}
+                  className={`instant-mode-card ${chatMode === "video" ? "is-active" : ""}`}
+                  onClick={() => setChatMode("video")}
+                >
+                  <span className="instant-mode-icon" aria-hidden="true">◉</span>
+                  <strong>Normal video</strong>
+                  <small>Clear camera right away</small>
+                </button>
+              </div>
             </div>
 
-            <div className="chips" role="group" aria-label="Common interests">
-              {interestOptions.map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  className="chip"
-                  aria-pressed={selectedInterests.includes(tag)}
-                  onClick={() => toggleTag(tag)}
-                >
-                  {tag}
-                </button>
-              ))}
-              {selectedInterests
-                .filter((t) => !(interestOptions as readonly string[]).includes(t))
-                .map((custom) => (
+            {/* Step 2: Interest Tags */}
+            <div className="instant-section-block">
+              <div className="instant-section-label">
+                <span className="meta">2 · SHARED TOPICS</span>
+                <span className="meta">{selectedInterests.length}/6 selected</span>
+              </div>
+
+              <div className="chips instant-chips-v2" role="group" aria-label="Common interests">
+                {interestOptions.map((tag) => (
                   <button
-                    key={custom}
+                    key={tag}
                     type="button"
-                    className="chip chip-on"
-                    aria-pressed="true"
-                    onClick={() => toggleTag(custom)}
+                    className="chip"
+                    aria-pressed={selectedInterests.includes(tag)}
+                    onClick={() => toggleTag(tag)}
                   >
-                    {custom} ×
+                    {tag}
                   </button>
                 ))}
+                {selectedInterests
+                  .filter((t) => !(interestOptions as readonly string[]).includes(t))
+                  .map((custom) => (
+                    <button
+                      key={custom}
+                      type="button"
+                      className="chip chip-on"
+                      aria-pressed="true"
+                      onClick={() => toggleTag(custom)}
+                    >
+                      {custom} ×
+                    </button>
+                  ))}
+              </div>
+
+              <form className="instant-topic-form" onSubmit={addCustomTag}>
+                <input
+                  type="text"
+                  maxLength={28}
+                  value={customTag}
+                  onChange={(e) => setCustomTag(e.target.value)}
+                  placeholder="Add your own topic (e.g. Indie films, Late-night coding)…"
+                  aria-label="Add custom interest tag"
+                />
+                <button type="submit" className="btn-ghost" disabled={!customTag.trim()}>
+                  Add
+                </button>
+              </form>
             </div>
 
-            <form className="wave-custom-form" onSubmit={addCustomTag}>
-              <input
-                type="text"
-                maxLength={28}
-                value={customTag}
-                onChange={(e) => setCustomTag(e.target.value)}
-                placeholder="Add a custom topic (e.g. Indie films, Late-night coding)…"
-                aria-label="Add custom interest tag"
-              />
-              <button type="submit" className="btn-ghost" disabled={!customTag.trim()}>
-                Add topic
-              </button>
-            </form>
-
-            <div className="actions">
+            <div className="instant-lobby-cta">
               <button
                 type="button"
-                className="btn"
+                className="btn instant-start-btn"
                 onClick={() => setPhase("searching")}
               >
-                Start anonymous chat &rarr;
+                {chatMode === "text"
+                  ? "Start text chat →"
+                  : chatMode === "veiled"
+                    ? "Start veiled video →"
+                    : "Start video call →"}
               </button>
               <Link href="/onboarding" className="btn-ghost">
                 Build your profile
@@ -636,7 +670,7 @@ export function InstantChatScreen() {
                 {pair.isBotFallback ? (
                   <VideoStage
                     layout="omegle-stack"
-                    mutualClear={youClear && themClear}
+                    mutualClear={isNormalVideo || (youClear && themClear)}
                     messageCount={messages.filter((m) => m.from !== "system").length}
                     roomId={null}
                     strangerAlias={pair.partnerAlias}
@@ -649,7 +683,7 @@ export function InstantChatScreen() {
                     displayName={myAlias}
                     partnerAlias={pair.partnerAlias}
                     blurPx={Math.max(4, 18 - messages.filter((m) => m.from !== "system").length * 2)}
-                    unveiled={youClear && themClear}
+                    unveiled={isNormalVideo || (youClear && themClear)}
                   />
                 )}
               </div>
