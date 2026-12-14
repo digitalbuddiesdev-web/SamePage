@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CURATED_ROOMS, type RoomCategory } from "@/lib/rooms";
 import { RoomAmbientGraphic, RoomIcon } from "@/website/components/room-graphics";
@@ -13,7 +13,14 @@ export function RoomsShowcase() {
   const [filterKind, setFilterKind] = useState<FilterKind>("all");
   const visibleRooms = filterKind === "all" ? CURATED_ROOMS : CURATED_ROOMS.filter((room) => room.category === filterKind);
   const [selectedSlug, setSelectedSlug] = useState(CURATED_ROOMS[0].slug);
+  const carouselRef = useRef<HTMLDivElement>(null);
   const active = visibleRooms.find((room) => room.slug === selectedSlug) ?? visibleRooms[0];
+
+  function scrollCarousel(dir: -1 | 1) {
+    const el = carouselRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * Math.max(280, el.clientWidth * 0.65), behavior: "smooth" });
+  }
 
   const filterTabs: { id: FilterKind; label: string; count: number }[] = [
     { id: "all", label: "All rooms", count: CURATED_ROOMS.length },
@@ -146,9 +153,17 @@ export function RoomsShowcase() {
         </div>
       </div>
 
-      {/* Interactive Selector Grid */}
-      <div className="rs-grid" role="tablist" aria-label="Select a themed room">
-        {visibleRooms.map((room) => {
+      {/* Interactive Horizontal Rooms Carousel */}
+      <div className="rs-carousel-shell">
+        <div className="rs-carousel-bar">
+          <span className="meta">{visibleRooms.length} {filterKind === "all" ? "ROOMS" : filterKind === "one-to-one" ? "1-ON-1 ROOMS" : "GROUP ROOMS"} · SWIPE OR SCROLL</span>
+          <div className="rs-carousel-arrows">
+            <button type="button" className="rs-arrow-btn" onClick={() => scrollCarousel(-1)} aria-label="Scroll rooms left">&larr;</button>
+            <button type="button" className="rs-arrow-btn" onClick={() => scrollCarousel(1)} aria-label="Scroll rooms right">&rarr;</button>
+          </div>
+        </div>
+        <div ref={carouselRef} className="rs-carousel" role="tablist" aria-label="Select a themed room">
+          {visibleRooms.map((room) => {
           const isSelected = room.slug === active.slug;
           return (
             <button
@@ -187,6 +202,7 @@ export function RoomsShowcase() {
             </button>
           );
         })}
+        </div>
       </div>
     </section>
   );

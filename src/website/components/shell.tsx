@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { ScrollReveal } from "@/website/components/scroll-reveal";
 import { InteractiveFooter } from "@/website/components/interactive-footer";
 import { isSoundMuted, setSoundMuted } from "@/lib/sound";
@@ -114,6 +115,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 aria-current={link.active ? "page" : undefined}
                 className={link.active ? "nav-rail-link is-active" : "nav-rail-link"}
               >
+                {link.active ? (
+                  <motion.span
+                    layoutId="nav-active-pill"
+                    className="nav-active-glide"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    aria-hidden="true"
+                  />
+                ) : null}
                 <span className="nav-rail-text">{link.label}</span>
                 {link.href === "/matches" && matchCount > 0 ? <span className="desktop-count">{matchCount}</span> : null}
               </Link>
@@ -145,7 +154,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </Link>
             <Link href={phase === "idle" ? "/wavelength" : mysteryHref} className="topbar-cta" data-live={eventLive ? "true" : undefined}>
               <span className="topbar-cta-dot" aria-hidden="true" />
-              <span>{eventLive ? "ROOM LIVE" : "ROOM LIVE"}</span>
+              <span>{eventLive ? "Live now" : "9 PM room"}</span>
             </Link>
           </div>
         </header>
