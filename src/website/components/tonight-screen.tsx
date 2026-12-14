@@ -32,7 +32,7 @@ function useServerDoor() {
 
 function ArrowIcon() { return (<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.75 12h14.5M13 5.75 19.25 12 13 18.25" /></svg>); }
 
-type ThemeOption = { id: string; name: string; user_limit: number; tagline?: string | null; icon?: string | null; accent_color?: string | null; accent_soft?: string | null };
+type ThemeOption = { id: string; name: string; user_limit: number; tagline?: string | null; icon?: string | null; icon_url?: string | null; accent_color?: string | null; accent_soft?: string | null };
 
 export function TonightScreen() {
   const router = useRouter();
@@ -42,15 +42,18 @@ export function TonightScreen() {
   const [selectedMode, setSelectedMode] = useState<RoomMode>(night.mode ?? "text");
   const [themes, setThemes] = useState<ThemeOption[]>([]);
   const [themeId, setThemeId] = useState<string>("");
+  const [roomMenuOpen, setRoomMenuOpen] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [revealStage, setRevealStage] = useState<"logo" | "expand" | "ready">("logo");
   const heroRef = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
     void import("@/lib/supabase/client").then(async ({ createClient }) => {
       const supabase = createClient(); if (!supabase) return;
-      let res = await supabase.from("room_themes").select("id,name,user_limit,tagline,icon,accent_color,accent_soft").eq("kind", "blind_date_1to1").eq("is_active", true).order("created_at", { ascending: true });
+      let res = await supabase.from("room_themes").select("id,name,user_limit,tagline,icon,icon_url,accent_color,accent_soft").eq("kind", "blind_date_1to1").eq("is_active", true).order("created_at", { ascending: true });
+      if (res.error) res = await supabase.from("room_themes").select("id,name,user_limit,tagline,icon,accent_color,accent_soft").eq("kind", "blind_date_1to1").eq("is_active", true).order("created_at", { ascending: true }) as typeof res;
       if (res.error) res = await supabase.from("room_themes").select("id,name,user_limit").eq("kind", "blind_date_1to1").eq("is_active", true).order("created_at", { ascending: true }) as typeof res;
       if (!active) return;
       const list = ((res.data as unknown as ThemeOption[] | null) ?? []);
@@ -59,6 +62,15 @@ export function TonightScreen() {
     });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!roomMenuOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setRoomMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [roomMenuOpen]);
 
   const phase = night.phase;
   const activePartner = getPartnerById(night.partnerId);
@@ -137,21 +149,85 @@ export function TonightScreen() {
                 <>
                   <span className="meta portal-dock-label">Choose a room</span>
                   {themes.length > 0 ? (
-                    <div className="field" style={{ marginBottom: 8 }}>
-                      <span className="meta">Theme</span>
-                      <div className="theme-pick-row" role="radiogroup" aria-label="Choose a theme">
+                    themes.length > 3 ? (
+                      <div className="hero-room-select" ref={menuRef}>
+                        <button
+                          type="button"
+                          className="hero-room-trigger"
+                          aria-expanded={roomMenuOpen}
+                          aria-haspopup="listbox"
+                          onClick={() => setRoomMenuOpen((v) => !v)}
+                        >
+                          <span className="hero-room-trigger-main">
+                            <span className="hero-room-icon-box" style={{ color: selectedTheme?.accent_color || "#ff7fc4" }}>
+                              {selectedTheme?.icon_url ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={selectedTheme.icon_url} alt="" className="theme-pick-img" />
+                              ) : (
+                                selectedTheme?.icon || "◐"
+                              )}
+                            </span>
+                            <span className="hero-room-name">{selectedTheme?.name ?? "Select a room"}</span>
+                          </span>
+                          <span className="hero-room-caret" aria-hidden="true">{roomMenuOpen ? "▴" : "▾"}</span>
+                        </button>
+                        {roomMenuOpen ? (
+                          <div className="hero-room-menu" role="listbox" aria-label="Choose a room">
+                            {themes.map((t) => {
+                              const active = (selectedTheme?.id ?? "") === t.id;
+                              return (
+                                <button
+                                  key={t.id}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={active}
+                                  className={`hero-room-option ${active ? "is-active" : ""}`}
+                                  onClick={() => { setThemeId(t.id); setRoomMenuOpen(false); }}
+                                >
+                                  <span className="hero-room-icon-box" style={{ color: t.accent_color || "#ff7fc4" }}>
+                                    {t.icon_url ? (
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      <img src={t.icon_url} alt="" className="theme-pick-img" />
+                                    ) : (
+                                      t.icon || "◐"
+                                    )}
+                                  </span>
+                                  <span>{t.name}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <div className="theme-pick-row hero-theme-compact-row" role="radiogroup" aria-label="Choose a room">
                         {themes.map((t) => {
                           const active = (selectedTheme?.id ?? "") === t.id;
                           return (
-                            <button key={t.id} type="button" role="radio" aria-checked={active} className={`theme-pick ${active ? "is-active" : ""}`} style={{ ["--t-accent" as string]: t.accent_color || "#e7b56f", ["--t-soft" as string]: t.accent_soft || "#8fd3d8" }} onClick={() => setThemeId(t.id)}>
-                              <span className="theme-pick-icon" aria-hidden="true">{t.icon || "✦"}</span>
-                              <span><span className="theme-pick-name">{t.name}</span><span className="theme-pick-meta">{t.tagline || `Up to ${t.user_limit} people`}</span></span>
+                            <button
+                              key={t.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              className={`theme-pick theme-pick-compact ${active ? "is-active" : ""}`}
+                              style={{ ["--t-accent" as string]: t.accent_color || "#e7b56f", ["--t-soft" as string]: t.accent_soft || "#8fd3d8" }}
+                              onClick={() => setThemeId(t.id)}
+                            >
+                              <span className="hero-room-icon-box" style={{ color: t.accent_color || "#ff7fc4" }}>
+                                {t.icon_url ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={t.icon_url} alt="" className="theme-pick-img" />
+                                ) : (
+                                  t.icon || "◐"
+                                )}
+                              </span>
+                              <span className="theme-pick-name">{t.name}</span>
                             </button>
                           );
                         })}
                       </div>
-                    </div>
-                  ) : <p className="quiet" style={{ marginBottom: 8 }}>Default theme (admin can add themed rooms).</p>}
+                    )
+                  ) : null}
                   {joinError ? <p className="field-error" role="alert">{joinError}</p> : null}
                   <div className="portal-segment" role="group" aria-label="Choose room mode">
                     <button type="button" className="portal-segment-btn" aria-pressed={selectedMode === "text"} onClick={() => setSelectedMode("text")}>Anonymous text</button>

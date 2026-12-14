@@ -9,8 +9,8 @@ import { AdminSelect } from "@/admin/admin-select";
 import { CURATED_ROOMS } from "@/lib/rooms";
 
 type ThemeKind = "group" | "blind_date_1to1";
-type Theme = { id: string; slug?: string | null; name: string; kind: ThemeKind; user_limit: number; is_active: boolean; tagline?: string | null; icon?: string | null; accent_color?: string | null; accent_soft?: string | null };
-type GroupRoom = { id: string; slug?: string | null; name: string; theme_id: string | null; user_limit: number; room_quantity?: number | null; is_active: boolean };
+type Theme = { id: string; slug?: string | null; name: string; kind: ThemeKind; user_limit: number; is_active: boolean; tagline?: string | null; icon?: string | null; icon_url?: string | null; accent_color?: string | null; accent_soft?: string | null };
+type GroupRoom = { id: string; slug?: string | null; name: string; theme_id: string | null; user_limit: number; room_quantity?: number | null; icon_url?: string | null; is_active: boolean };
 type AdminUser = { id: string; email: string | null; name: string | null; created_at?: string | null; room_banned_until: string | null; is_admin: boolean };
 type ModReport = { id: string; reason: string; note?: string | null; phase?: string | null; created_at?: string | null; room_id?: string | null };
 type Notice = { kind: "ok" | "err"; text: string };
@@ -20,18 +20,18 @@ type UserFilter = "all" | "admins" | "users" | "banned";
 const LIMIT_MIN = 2;
 const LIMIT_MAX = 500;
 const THEME_PRESETS = [
-  { label: "Rose / Indigo", accent: "#ff7fc4", soft: "#727fff", icon: "◐" },
-  { label: "Midnight Vinyl", accent: "#727fff", soft: "#9d8cff", icon: "♪" },
-  { label: "Amber / Chai", accent: "#f5b864", soft: "#c98562", icon: "♨" },
-  { label: "Mint / Prism", accent: "#7be6d8", soft: "#727fff", icon: "△" },
+  { label: "Rose", accent: "#ff7fc4", soft: "#727fff", icon: "◐" },
+  { label: "Vinyl", accent: "#727fff", soft: "#9d8cff", icon: "♪" },
+  { label: "Chai", accent: "#f5b864", soft: "#c98562", icon: "♨" },
+  { label: "Prism", accent: "#7be6d8", soft: "#727fff", icon: "△" },
 ];
 
 function clampLimit(value: number) { return !Number.isFinite(value) ? LIMIT_MIN : Math.min(LIMIT_MAX, Math.max(LIMIT_MIN, Math.round(value))); }
 function slugify(value: string) { return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""); }
-function kindLabel(kind: ThemeKind) { return kind === "group" ? "Group" : "1:1 blind date"; }
+function kindLabel(kind: ThemeKind) { return kind === "group" ? "Group" : "1:1"; }
 function errMsg(e: unknown) { return e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : "Something went wrong."; }
 function isMissingColumn(err: unknown) { const m = errMsg(err).toLowerCase(); return (m.includes("column") || m.includes("relation")) && (m.includes("does not exist") || m.includes("schema cache")); }
-function bannedLabel(until: string | null) { if (!until) return "Active"; const t = Date.parse(until); return Number.isFinite(t) && t > Date.now() ? `Banned until ${new Date(t).toLocaleDateString()}` : "Active"; }
+function bannedLabel(until: string | null) { if (!until) return "Active"; const t = Date.parse(until); return Number.isFinite(t) && t > Date.now() ? `Banned · ${new Date(t).toLocaleDateString()}` : "Active"; }
 
 const KIND_OPTIONS: { value: ThemeKind; label: string }[] = [
   { value: "group", label: "Group room" },
@@ -40,13 +40,23 @@ const KIND_OPTIONS: { value: ThemeKind; label: string }[] = [
 const FILTER_OPTIONS: { value: "all" | ThemeKind; label: string }[] = [
   { value: "all", label: "All types" },
   { value: "group", label: "Group" },
-  { value: "blind_date_1to1", label: "1:1 blind date" },
+  { value: "blind_date_1to1", label: "1:1" },
 ];
+
+const TAB_META: Record<Tab, { title: string; desc: string }> = {
+  overview: { title: "Overview", desc: "Capacity, health, and quick controls at a glance." },
+  themes: { title: "Themes", desc: "1-on-1 and group room vibes shown to users." },
+  rooms: { title: "Rooms", desc: "Manage sharded group rooms and seat limits." },
+  moderation: { title: "Moderation", desc: "Safety reports from rooms and instant chat." },
+  users: { title: "Users", desc: "Directory, roles, and reversible 7-day bans." },
+};
 
 export function AdminScreen() {
   const router = useRouter();
   const { sessionEmail, sessionUserId } = useStore();
   const [tab, setTab] = useState<Tab>("overview");
+  const [showThemeForm, setShowThemeForm] = useState(false);
+  const [showRoomForm, setShowRoomForm] = useState(false);
   const [themes, setThemes] = useState<Theme[]>([]);
   const [groups, setGroups] = useState<GroupRoom[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -70,6 +80,7 @@ export function AdminScreen() {
   const [limit, setLimit] = useState(20);
   const [tagline, setTagline] = useState("");
   const [icon, setIcon] = useState("◐");
+  const [themeIconUrl, setThemeIconUrl] = useState<string | null>(null);
   const [accent, setAccent] = useState("#ff7fc4");
   const [accentSoft, setAccentSoft] = useState("#727fff");
 
@@ -78,19 +89,48 @@ export function AdminScreen() {
   const [roomThemeId, setRoomThemeId] = useState("");
   const [roomLimit, setRoomLimit] = useState(20);
   const [roomQuantity, setRoomQuantity] = useState(5);
+  const [roomIconUrl, setRoomIconUrl] = useState<string | null>(null);
 
   function note(next: Notice) { setNotice(next); }
 
+  async function uploadIconFile(file: File, prefix: string): Promise<string | null> {
+    if (!file.type.startsWith("image/")) {
+      note({ kind: "err", text: "Please choose a valid image file (PNG, JPG, WebP, or SVG)." });
+      return null;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      note({ kind: "err", text: "Icon image must be under 2 MB." });
+      return null;
+    }
+    const supabase = createSupabaseClient();
+    if (!supabase) return null;
+    const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
+    const path = `${prefix}-${Date.now()}.${ext}`;
+    setBusy(`upload-${prefix}`);
+    const { error } = await supabase.storage.from("room-icons").upload(path, file, { upsert: true, contentType: file.type });
+    setBusy(null);
+    if (error) {
+      note({ kind: "err", text: errMsg(error) });
+      return null;
+    }
+    const { data } = supabase.storage.from("room-icons").getPublicUrl(path);
+    note({ kind: "ok", text: "Icon image uploaded." });
+    return data.publicUrl;
+  }
+
   const load = useCallback(async (showRefreshing = false) => {
     const supabase = createSupabaseClient();
-    if (!supabase) { setLoading(false); setNotice({ kind: "err", text: "Supabase is not configured for this environment." }); return; }
+    if (!supabase) { setLoading(false); setNotice({ kind: "err", text: "Supabase is not configured." }); return; }
     if (showRefreshing) setRefreshing(true); else setLoading(true);
 
-    const themeSel = "id,slug,name,kind,user_limit,is_active,tagline,icon,accent_color,accent_soft";
-    let tRes = await supabase.from("room_themes").select(themeSel).order("created_at", { ascending: false });
+    let tRes = await supabase.from("room_themes").select("id,slug,name,kind,user_limit,is_active,tagline,icon,icon_url,accent_color,accent_soft").order("created_at", { ascending: false });
+    if (tRes.error && isMissingColumn(tRes.error)) tRes = await supabase.from("room_themes").select("id,slug,name,kind,user_limit,is_active,tagline,icon,accent_color,accent_soft").order("created_at", { ascending: false }) as typeof tRes;
     if (tRes.error && isMissingColumn(tRes.error)) tRes = await supabase.from("room_themes").select("id,name,kind,user_limit,is_active").order("created_at", { ascending: false }) as typeof tRes;
 
-    let gRes = await supabase.from("group_rooms").select("id,slug,name,theme_id,user_limit,room_quantity,is_active").order("created_at", { ascending: false });
+    let gRes = await supabase.from("group_rooms").select("id,slug,name,theme_id,user_limit,room_quantity,icon_url,is_active").order("created_at", { ascending: false });
+    if (gRes.error && isMissingColumn(gRes.error)) {
+      gRes = await supabase.from("group_rooms").select("id,slug,name,theme_id,user_limit,room_quantity,is_active").order("created_at", { ascending: false }) as typeof gRes;
+    }
     if (gRes.error && isMissingColumn(gRes.error)) {
       setShardingReady(false);
       gRes = await supabase.from("group_rooms").select("id,slug,name,theme_id,user_limit,is_active").order("created_at", { ascending: false }) as typeof gRes;
@@ -102,12 +142,8 @@ export function AdminScreen() {
     if (uRes.error && isMissingColumn(uRes.error)) uRes = await supabase.from("profiles").select("id,email,name,is_admin").order("created_at", { ascending: false }).limit(200) as typeof uRes;
 
     const rRes = await supabase.from("reports").select("id,reason,note,phase,created_at,room_id").order("created_at", { ascending: false }).limit(100);
-    if (rRes.error) {
-      setReportsUnavailable(true);
-    } else {
-      setReportsUnavailable(false);
-      setReports((rRes.data as ModReport[]) ?? []);
-    }
+    if (rRes.error) setReportsUnavailable(true);
+    else { setReportsUnavailable(false); setReports((rRes.data as ModReport[]) ?? []); }
 
     setLoading(false); setRefreshing(false);
     if (tRes.error || gRes.error) { note({ kind: "err", text: errMsg(tRes.error ?? gRes.error) }); return; }
@@ -125,7 +161,7 @@ export function AdminScreen() {
   const groupThemes = useMemo(() => themes.filter((t) => t.kind === "group"), [themes]);
   const filteredThemes = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return themes.filter((t) => (kindFilter === "all" || t.kind === kindFilter) && (!q || t.name.toLowerCase().includes(q) || kindLabel(t.kind).toLowerCase().includes(q) || (t.tagline ?? "").toLowerCase().includes(q)));
+    return themes.filter((t) => (kindFilter === "all" || t.kind === kindFilter) && (!q || t.name.toLowerCase().includes(q) || (t.tagline ?? "").toLowerCase().includes(q)));
   }, [themes, query, kindFilter]);
   const roomsByTheme = useMemo(() => { const m = new Map<string, number>(); for (const r of groups) if (r.theme_id) m.set(r.theme_id, (m.get(r.theme_id) ?? 0) + 1); return m; }, [groups]);
 
@@ -160,97 +196,101 @@ export function AdminScreen() {
   async function signOutAdmin() { const supabase = createSupabaseClient(); if (!supabase) return; await supabase.auth.signOut(); router.replace("/admin/login"); router.refresh(); }
 
   async function createTheme() {
-    const clean = name.trim(); if (!clean) { note({ kind: "err", text: "Theme name is required." }); return; }
+    const clean = name.trim(); if (!clean) return;
     const supabase = createSupabaseClient(); if (!supabase) return;
     setBusy("create-theme");
     const base = slugify(clean) || "theme"; const slug = `${base}-${Date.now().toString().slice(-5)}`;
-    const payload: Record<string, unknown> = { slug, name: clean, kind, user_limit: clampLimit(limit), is_active: true, description: tagline.trim(), tagline: tagline.trim(), icon: icon.trim() || "✦", accent_color: accent, accent_soft: accentSoft };
+    const payload: Record<string, unknown> = { slug, name: clean, kind, user_limit: clampLimit(limit), is_active: true, description: tagline.trim(), tagline: tagline.trim(), icon: icon.trim() || "✦", icon_url: themeIconUrl, accent_color: accent, accent_soft: accentSoft };
     let { error } = await supabase.from("room_themes").insert(payload);
+    if (error && isMissingColumn(error)) ({ error } = await supabase.from("room_themes").insert({ slug, name: clean, kind, user_limit: clampLimit(limit), is_active: true, description: tagline.trim(), tagline: tagline.trim(), icon: icon.trim() || "✦", accent_color: accent, accent_soft: accentSoft }));
     if (error && isMissingColumn(error)) ({ error } = await supabase.from("room_themes").insert({ slug, name: clean, kind, user_limit: clampLimit(limit), is_active: true, description: tagline.trim() }));
     setBusy(null);
     if (error) return note({ kind: "err", text: errMsg(error) });
-    setName(""); setTagline(""); note({ kind: "ok", text: `Theme "${clean}" created.` }); await load(true);
+    setName(""); setTagline(""); setThemeIconUrl(null); setShowThemeForm(false); note({ kind: "ok", text: `Created "${clean}".` }); await load(true);
   }
 
   async function saveTheme(t: Theme) {
     const supabase = createSupabaseClient(); if (!supabase) return; setBusy(`theme-${t.id}`);
-    const payload: Record<string, unknown> = { user_limit: clampLimit(t.user_limit), is_active: t.is_active, name: t.name, tagline: (t.tagline ?? "").trim(), description: (t.tagline ?? "").trim(), icon: (t.icon ?? "").trim() || "✦", accent_color: t.accent_color || "#e7b56f", accent_soft: t.accent_soft || "#8fd3d8" };
+    const payload: Record<string, unknown> = { user_limit: clampLimit(t.user_limit), is_active: t.is_active, name: t.name, tagline: (t.tagline ?? "").trim(), description: (t.tagline ?? "").trim(), icon: (t.icon ?? "").trim() || "✦", icon_url: t.icon_url ?? null, accent_color: t.accent_color || "#e7b56f", accent_soft: t.accent_soft || "#8fd3d8" };
     let { error } = await supabase.from("room_themes").update(payload).eq("id", t.id);
+    if (error && isMissingColumn(error)) ({ error } = await supabase.from("room_themes").update({ user_limit: clampLimit(t.user_limit), is_active: t.is_active, name: t.name, tagline: (t.tagline ?? "").trim(), description: (t.tagline ?? "").trim(), icon: (t.icon ?? "").trim() || "✦", accent_color: t.accent_color || "#e7b56f", accent_soft: t.accent_soft || "#8fd3d8" }).eq("id", t.id));
     if (error && isMissingColumn(error)) ({ error } = await supabase.from("room_themes").update({ user_limit: clampLimit(t.user_limit), is_active: t.is_active, name: t.name, description: (t.tagline ?? "").trim() }).eq("id", t.id));
     setBusy(null); if (error) return note({ kind: "err", text: errMsg(error) }); note({ kind: "ok", text: `Saved "${t.name}".` }); await load(true);
   }
 
   async function deleteTheme(t: Theme) {
-    if (!window.confirm(`Delete theme "${t.name}"? Rooms using it will become unthemed.`)) return;
+    if (!window.confirm(`Delete "${t.name}"?`)) return;
     const supabase = createSupabaseClient(); if (!supabase) return; setBusy(`del-theme-${t.id}`);
     const { error } = await supabase.from("room_themes").delete().eq("id", t.id);
     setBusy(null); if (error) return note({ kind: "err", text: errMsg(error) });
-    note({ kind: "ok", text: `Deleted theme "${t.name}".` }); await load(true);
+    note({ kind: "ok", text: `Deleted "${t.name}".` }); await load(true);
   }
 
   async function createGroupRoom() {
-    const clean = roomName.trim(); if (!clean) { note({ kind: "err", text: "Room name is required." }); return; }
-    if (!roomThemeId) { note({ kind: "err", text: "Choose a group theme for this room." }); return; }
+    const clean = roomName.trim(); if (!clean || !roomThemeId) return;
     const supabase = createSupabaseClient(); if (!supabase) return; setBusy("create-room");
     const base = slugify(clean) || "room"; const slug = `${base}-${Date.now().toString().slice(-5)}`;
     const qty = Math.min(200, Math.max(1, Math.round(roomQuantity || 1)));
-    let { error } = await supabase.from("group_rooms").insert({ theme_id: roomThemeId, name: clean, slug, user_limit: clampLimit(roomLimit), room_quantity: qty, is_active: true, created_by: sessionUserId });
+    let { error } = await supabase.from("group_rooms").insert({ theme_id: roomThemeId, name: clean, slug, user_limit: clampLimit(roomLimit), room_quantity: qty, icon_url: roomIconUrl, is_active: true, created_by: sessionUserId });
+    if (error && isMissingColumn(error)) ({ error } = await supabase.from("group_rooms").insert({ theme_id: roomThemeId, name: clean, slug, user_limit: clampLimit(roomLimit), room_quantity: qty, is_active: true, created_by: sessionUserId }));
     if (error && isMissingColumn(error)) ({ error } = await supabase.from("group_rooms").insert({ theme_id: roomThemeId, name: clean, slug, user_limit: clampLimit(roomLimit), is_active: true, created_by: sessionUserId }));
     setBusy(null); if (error) return note({ kind: "err", text: errMsg(error) });
-    setRoomName(""); setRoomQuantity(5); note({ kind: "ok", text: `Room "${clean}" created (${qty} × ${clampLimit(roomLimit)} = ${qty * clampLimit(roomLimit)} seats).` }); setTab("rooms"); await load(true);
+    setRoomName(""); setRoomQuantity(5); setRoomIconUrl(null); setShowRoomForm(false); note({ kind: "ok", text: `Created "${clean}" (${qty * clampLimit(roomLimit)} seats).` }); await load(true);
   }
 
   async function saveGroupRoom(room: GroupRoom) {
     const supabase = createSupabaseClient(); if (!supabase) return; setBusy(`group-${room.id}`);
     const qty = Math.min(200, Math.max(1, Math.round(room.room_quantity ?? 1)));
-    let { error } = await supabase.from("group_rooms").update({ user_limit: clampLimit(room.user_limit), room_quantity: qty, is_active: room.is_active, name: room.name }).eq("id", room.id);
+    let { error } = await supabase.from("group_rooms").update({ user_limit: clampLimit(room.user_limit), room_quantity: qty, icon_url: room.icon_url ?? null, is_active: room.is_active, name: room.name }).eq("id", room.id);
+    if (error && isMissingColumn(error)) ({ error } = await supabase.from("group_rooms").update({ user_limit: clampLimit(room.user_limit), room_quantity: qty, is_active: room.is_active, name: room.name }).eq("id", room.id));
     if (error && isMissingColumn(error)) ({ error } = await supabase.from("group_rooms").update({ user_limit: clampLimit(room.user_limit), is_active: room.is_active, name: room.name }).eq("id", room.id));
-    setBusy(null); if (error) return note({ kind: "err", text: errMsg(error) }); note({ kind: "ok", text: `Saved "${room.name}" (${qty} × ${clampLimit(room.user_limit)} seats).` }); await load(true);
-  }
-
-  async function scaleRoomPlusOne(room: GroupRoom) {
-    const nextQty = Math.min(200, Math.max(1, (room.room_quantity ?? 1) + 1));
-    await saveGroupRoom({ ...room, room_quantity: nextQty });
+    setBusy(null); if (error) return note({ kind: "err", text: errMsg(error) }); note({ kind: "ok", text: `Saved "${room.name}".` }); await load(true);
   }
 
   async function deleteGroupRoom(room: GroupRoom) {
-    if (!window.confirm(`Delete room "${room.name}"?`)) return;
+    if (!window.confirm(`Delete "${room.name}"?`)) return;
     const supabase = createSupabaseClient(); if (!supabase) return; setBusy(`del-group-${room.id}`);
     const { error } = await supabase.from("group_rooms").delete().eq("id", room.id);
     setBusy(null); if (error) return note({ kind: "err", text: errMsg(error) });
-    note({ kind: "ok", text: `Deleted room "${room.name}".` }); await load(true);
+    note({ kind: "ok", text: `Deleted "${room.name}".` }); await load(true);
   }
 
   async function syncCuratedRooms() {
     const supabase = createSupabaseClient(); if (!supabase) return;
     setBusy("sync-curated");
-    let added = 0;
     for (const room of CURATED_ROOMS) {
       const dbKind: ThemeKind = room.category === "one-to-one" ? "blind_date_1to1" : "group";
-      const iconChar = room.slug === "velvet-blind-date" ? "◐" : room.slug === "midnight-music" ? "♪" : room.slug === "rainy-chai-club" ? "♨" : "△";
-      const themePayload: Record<string, unknown> = {
+      const iconMap: Record<string, string> = {
+        "velvet-blind-date": "◐",
+        "stargazer-lounge": "✦",
+        "honest-questions": "◈",
+        "midnight-music": "♪",
+        "rainy-chai-club": "♨",
+        "creative-sparks": "△",
+        "night-film-club": "◉",
+        "city-night-owls": "☾",
+      };
+      const iconChar = iconMap[room.slug] || "✦";
+      let { data: tRow, error: tErr } = await supabase.from("room_themes").upsert({
         slug: room.slug, name: room.name, kind: dbKind, user_limit: room.seatsPerRoom, is_active: true,
         description: room.description, tagline: room.tagline, icon: iconChar, accent_color: room.accent, accent_soft: room.accentSoft,
-      };
-      let { data: tRow, error: tErr } = await supabase.from("room_themes").upsert(themePayload, { onConflict: "slug" }).select("id").maybeSingle();
+      }, { onConflict: "slug" }).select("id").maybeSingle();
       if (tErr && isMissingColumn(tErr)) {
         ({ data: tRow, error: tErr } = await supabase.from("room_themes").upsert({ slug: room.slug, name: room.name, kind: dbKind, user_limit: room.seatsPerRoom, is_active: true, description: room.tagline }, { onConflict: "slug" }).select("id").maybeSingle());
       }
       if (tErr) { setBusy(null); return note({ kind: "err", text: errMsg(tErr) }); }
       if (room.category === "group" && tRow?.id) {
-        const gPayload: Record<string, unknown> = {
+        let { error: gErr } = await supabase.from("group_rooms").upsert({
           theme_id: tRow.id, name: room.name, slug: room.slug, user_limit: room.seatsPerRoom, room_quantity: room.shardCount, is_active: true, created_by: sessionUserId,
-        };
-        let { error: gErr } = await supabase.from("group_rooms").upsert(gPayload, { onConflict: "slug" });
+        }, { onConflict: "slug" });
         if (gErr && isMissingColumn(gErr)) {
           ({ error: gErr } = await supabase.from("group_rooms").upsert({ theme_id: tRow.id, name: room.name, slug: room.slug, user_limit: room.seatsPerRoom, is_active: true, created_by: sessionUserId }, { onConflict: "slug" }));
         }
         if (gErr) { setBusy(null); return note({ kind: "err", text: errMsg(gErr) }); }
       }
-      added += 1;
     }
     setBusy(null);
-    note({ kind: "ok", text: `Synced ${added} curated rooms & themes into the database.` });
+    note({ kind: "ok", text: "Synced all 4 curated rooms." });
     await load(true);
   }
 
@@ -261,101 +301,386 @@ export function AdminScreen() {
     setBusy(`user-${user.id}`);
     const { error } = await supabase.rpc("admin_set_room_ban", { p_user_id: user.id, p_banned_until: until });
     setBusy(null);
-    if (error) return note({ kind: "err", text: isMissingColumn(error) ? "User ban needs the latest migration (room_banned_until / admin_set_room_ban)." : errMsg(error) });
-    note({ kind: "ok", text: isBanned ? `Unbanned ${user.name || user.email || "user"}.` : `Banned ${user.name || user.email || "user"} for 7 days.` });
+    if (error) return note({ kind: "err", text: errMsg(error) });
+    note({ kind: "ok", text: isBanned ? `Unbanned ${user.name || "user"}.` : `Banned ${user.name || "user"} for 7 days.` });
     await load(true);
   }
 
   async function copyUserId(id: string) {
-    try {
-      await navigator.clipboard.writeText(id);
-      setCopiedId(id);
-      window.setTimeout(() => setCopiedId(null), 1600);
-    } catch {
-      setCopiedId(null);
-    }
+    try { await navigator.clipboard.writeText(id); setCopiedId(id); window.setTimeout(() => setCopiedId(null), 1600); } catch { setCopiedId(null); }
   }
 
-  const themeOptions = groupThemes.map((t) => ({ value: t.id, label: t.name + (t.is_active ? "" : " (inactive)") }));
+  const themeOptions = groupThemes.map((t) => ({ value: t.id, label: t.name + (t.is_active ? "" : " (off)") }));
+  const navItems: { id: Tab; label: string; count?: number }[] = [
+    { id: "overview", label: "Overview" },
+    { id: "themes", label: "Themes", count: themes.length },
+    { id: "rooms", label: "Rooms", count: groups.length },
+    { id: "moderation", label: "Moderation", count: reports.length || undefined },
+    { id: "users", label: "Users", count: users.length },
+  ];
 
   return (
-    <main className="admin-shell" id="admin-main">
-      <a className="admin-skip" href="#admin-content">Skip to content</a>
-      <header className="admin-topbar">
-        <div className="admin-brand">
-          <div className="admin-brand-mark" aria-hidden="true">SP</div>
+    <div className="adm-shell">
+      {/* Left Sidebar */}
+      <aside className="adm-sidebar">
+        <div className="adm-brand">
+          <span className="adm-mark" aria-hidden="true">SP</span>
           <div>
-            <p className="admin-eyebrow">Same Page / Admin command center</p>
-            <h1 className="admin-title">Operations</h1>
-            <p className="admin-subtitle">Manage 1-on-1 themes, sharded group rooms, moderation, and users.</p>
+            <strong>Same Page</strong>
+            <small>Admin</small>
           </div>
         </div>
-        <div className="admin-topbar-right">
-          <div className="admin-user-block"><span className="admin-user-label">Signed in</span><span className="admin-user" title={sessionEmail ?? undefined}>{sessionEmail ?? "Admin account"}</span></div>
-          <Link className="admin-btn admin-btn-ghost" href="/">Live site &#8599;</Link>
-          <button className="admin-btn admin-btn-ghost" type="button" onClick={() => void syncCuratedRooms()} disabled={loading || busy === "sync-curated"}>{busy === "sync-curated" ? "Syncing..." : "Sync rooms"}</button>
-          <button className="admin-btn admin-btn-ghost" type="button" onClick={() => void load(true)} disabled={loading || refreshing}>{refreshing ? "Refreshing..." : "Refresh"}</button>
-          <button className="admin-btn admin-btn-ghost" type="button" onClick={() => void signOutAdmin()}>Sign out</button>
+
+        <nav className="adm-nav" aria-label="Admin navigation">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`adm-nav-item ${tab === item.id ? "is-active" : ""}`}
+              onClick={() => setTab(item.id)}
+              aria-current={tab === item.id ? "page" : undefined}
+            >
+              <span>{item.label}</span>
+              {typeof item.count === "number" ? <i>{item.count}</i> : null}
+            </button>
+          ))}
+        </nav>
+
+        <div className="adm-side-foot">
+          <span className="adm-email" title={sessionEmail ?? undefined}>{sessionEmail ?? "Admin"}</span>
+          <div className="adm-side-links">
+            <Link href="/">Live site &#8599;</Link>
+            <button type="button" onClick={() => void signOutAdmin()}>Sign out</button>
+          </div>
         </div>
-      </header>
+      </aside>
 
-      {notice ? (
-        <div className={`admin-notice ${notice.kind === "err" ? "is-error" : "is-ok"}`} role="status" aria-live="polite">
-          <span>{notice.text}</span>
-          <button type="button" className="admin-notice-dismiss" onClick={() => setNotice(null)} aria-label="Dismiss message">Dismiss</button>
-        </div>
-      ) : null}
+      {/* Main Workspace */}
+      <main className="adm-main">
+        <header className="adm-head">
+          <div>
+            <h1>{TAB_META[tab].title}</h1>
+            <p>{TAB_META[tab].desc}</p>
+          </div>
+          <div className="adm-head-actions">
+            {tab === "themes" ? (
+              <button type="button" className="admin-btn admin-btn-small" onClick={() => setShowThemeForm((v) => !v)}>
+                {showThemeForm ? "Close" : "+ New theme"}
+              </button>
+            ) : null}
+            {tab === "rooms" ? (
+              <button type="button" className="admin-btn admin-btn-small" onClick={() => setShowRoomForm((v) => !v)}>
+                {showRoomForm ? "Close" : "+ New room"}
+              </button>
+            ) : null}
+            <button type="button" className="admin-btn admin-btn-ghost admin-btn-small" onClick={() => void syncCuratedRooms()} disabled={loading || busy === "sync-curated"}>
+              {busy === "sync-curated" ? "Syncing..." : "Sync rooms"}
+            </button>
+            <button type="button" className="admin-btn admin-btn-ghost admin-btn-small" onClick={() => void load(true)} disabled={loading || refreshing}>
+              {refreshing ? "..." : "Refresh"}
+            </button>
+          </div>
+        </header>
 
-      <section className="admin-stats admin-stats-5" aria-label="Overview">
-        <div className="admin-stat"><span className="admin-stat-value">{loading ? "-" : stats.total}</span><span className="admin-stat-label">Themes</span><span className="admin-stat-meta">{loading ? "Loading" : `${stats.activeThemes} active · ${stats.oneToOne} 1:1`}</span></div>
-        <div className="admin-stat"><span className="admin-stat-value">{loading ? "-" : stats.rooms}</span><span className="admin-stat-label">Group templates</span><span className="admin-stat-meta">{loading ? "Loading" : `${stats.activeRooms} active · ${stats.totalShards} shards`}</span></div>
-        <div className="admin-stat"><span className="admin-stat-value">{loading ? "-" : stats.totalSeats}</span><span className="admin-stat-label">Total capacity</span><span className="admin-stat-meta">Concurrent group seats</span></div>
-        <div className="admin-stat"><span className="admin-stat-value">{loading ? "-" : stats.users}</span><span className="admin-stat-label">Users</span><span className="admin-stat-meta">{stats.banned} active ban{stats.banned === 1 ? "" : "s"}</span></div>
-        <div className="admin-stat"><span className="admin-stat-value">{loading || reportsUnavailable ? "-" : stats.reports}</span><span className="admin-stat-label">Reports</span><span className="admin-stat-meta">{reportsUnavailable ? "Migration needed" : "Moderation queue"}</span></div>
-      </section>
+        {notice ? (
+          <div className={`adm-toast ${notice.kind === "err" ? "is-err" : "is-ok"}`} role="status">
+            <span>{notice.text}</span>
+            <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss">&times;</button>
+          </div>
+        ) : null}
 
-      <div className="admin-tabs" role="tablist" aria-label="Admin sections">
-        {([
-          { id: "overview", label: "Overview" },
-          { id: "themes", label: `Themes (${themes.length})` },
-          { id: "rooms", label: `Rooms (${groups.length})` },
-          { id: "moderation", label: `Moderation${reports.length ? ` (${reports.length})` : ""}` },
-          { id: "users", label: `Users (${users.length})` },
-        ] as { id: Tab; label: string }[]).map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className={`admin-tab ${tab === t.id ? "is-active" : ""}`} type="button" onClick={() => setTab(t.id)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+        {/* OVERVIEW */}
+        {tab === "overview" ? (
+          <div className="adm-stack">
+            <section className="adm-kpi-grid" aria-label="Key metrics">
+              <div className="adm-kpi"><span>Active themes</span><strong>{loading ? "—" : stats.activeThemes}</strong><small>{stats.oneToOne} 1-on-1 · {stats.total} total</small></div>
+              <div className="adm-kpi"><span>Group capacity</span><strong>{loading ? "—" : stats.totalSeats}</strong><small>{stats.totalShards} shards across {stats.activeRooms} rooms</small></div>
+              <div className="adm-kpi"><span>Users</span><strong>{loading ? "—" : stats.users}</strong><small>{stats.banned} active ban{stats.banned === 1 ? "" : "s"}</small></div>
+              <div className="adm-kpi"><span>Reports</span><strong>{loading || reportsUnavailable ? "—" : stats.reports}</strong><small>{reportsUnavailable ? "Check RLS" : "In queue"}</small></div>
+            </section>
 
-      {/* OVERVIEW DASHBOARD */}
-      {tab === "overview" ? (
-        <div className="admin-overview-grid" id="admin-content">
-          <section className="admin-card">
-            <div className="admin-card-head">
-              <div>
-                <h2 className="admin-card-title">Sharded room capacity</h2>
-                <p className="admin-card-desc">Visual breakdown of seats across every group room template.</p>
+            <div className="adm-split">
+              <section className="adm-panel">
+                <div className="adm-panel-head"><h2>Room capacity</h2><button type="button" className="adm-text-btn" onClick={() => setTab("rooms")}>Manage &rarr;</button></div>
+                {groups.length === 0 ? <p className="adm-empty">No group rooms yet. Click Sync rooms above.</p> : (
+                  <div className="adm-bars">
+                    {groups.map((g) => {
+                      const qty = Math.max(1, g.room_quantity ?? 1);
+                      const total = g.user_limit * qty;
+                      const pct = Math.max(5, Math.round((total / maxRoomSeats) * 100));
+                      return (
+                        <div key={g.id} className="adm-bar-row">
+                          <div className="adm-bar-top"><span>{g.name}</span><small>{qty} × {g.user_limit} = {total}</small></div>
+                          <div className="adm-bar-track"><span className={g.is_active ? "" : "is-off"} style={{ width: `${pct}%` }} /></div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              <section className="adm-panel">
+                <div className="adm-panel-head"><h2>Health</h2></div>
+                <ul className="adm-health">
+                  <li><span>Supabase</span><em className="is-ok">Connected</em></li>
+                  <li><span>Sharding</span><em className={shardingReady ? "is-ok" : "is-warn"}>{shardingReady ? "Ready" : "Migrate"}</em></li>
+                  <li><span>Reports RLS</span><em className={!reportsUnavailable ? "is-ok" : "is-warn"}>{!reportsUnavailable ? "Ready" : "Check"}</em></li>
+                  <li><span>1:1 themes</span><em className="is-ok">{stats.oneToOne} live</em></li>
+                </ul>
+              </section>
+            </div>
+          </div>
+        ) : null}
+
+        {/* THEMES */}
+        {tab === "themes" ? (
+          <div className="adm-stack">
+            {showThemeForm ? (
+              <section className="adm-panel adm-drawer">
+                <h2>New theme</h2>
+                <div className="adm-form-grid">
+                  <label className="admin-field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Late night talks" /></label>
+                  <label className="admin-field"><span>Tagline</span><input value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="Short vibe line" /></label>
+                  <div className="admin-field"><span>Type</span><AdminSelect value={kind} options={KIND_OPTIONS} onChange={setKind} ariaLabel="Theme type" /></div>
+                  <label className="admin-field"><span>Seat limit</span><input type="number" min={LIMIT_MIN} max={LIMIT_MAX} value={limit} onChange={(e) => setLimit(clampLimit(Number(e.target.value || LIMIT_MIN)))} /></label>
+                </div>
+                <div className="adm-icon-upload-row">
+                  <div className="adm-icon-preview">
+                    {themeIconUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={themeIconUrl} alt="" />
+                    ) : (
+                      <span>{icon || "✦"}</span>
+                    )}
+                  </div>
+                  <label className="adm-upload-btn">
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      hidden
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        const url = await uploadIconFile(f, "theme");
+                        if (url) setThemeIconUrl(url);
+                        e.target.value = "";
+                      }}
+                    />
+                    {busy === "upload-theme" ? "Uploading..." : themeIconUrl ? "Change icon image" : "Upload icon image"}
+                  </label>
+                  {themeIconUrl ? <button type="button" className="adm-act" onClick={() => setThemeIconUrl(null)}>Remove</button> : null}
+                  <span className="adm-sub">PNG, JPG, WebP, or SVG · max 2 MB</span>
+                </div>
+                <div className="adm-drawer-foot">
+                  <div className="admin-preset-row">
+                    {THEME_PRESETS.map((p) => (
+                      <button key={p.label} type="button" className={`admin-preset ${accent === p.accent ? "is-active" : ""}`} onClick={() => { setAccent(p.accent); setAccentSoft(p.soft); setIcon(p.icon); }}>
+                        <span className="admin-preset-swatch" style={{ background: `linear-gradient(135deg, ${p.accent}, ${p.soft})` }} />
+                        <span>{p.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <button className="admin-btn admin-btn-small" type="button" disabled={busy === "create-theme" || !name.trim()} onClick={() => void createTheme()}>{busy === "create-theme" ? "Creating..." : "Create theme"}</button>
+                </div>
+              </section>
+            ) : null}
+
+            <section className="adm-panel">
+              <div className="adm-toolbar">
+                <input className="adm-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search themes..." />
+                <div className="adm-filter-box"><AdminSelect value={kindFilter} options={FILTER_OPTIONS} onChange={setKindFilter} ariaLabel="Filter themes" /></div>
+              </div>
+              {loading ? <p className="adm-empty">Loading...</p> : filteredThemes.length === 0 ? <p className="adm-empty">No themes found.</p> : (
+                <div className="adm-list">
+                  {filteredThemes.map((t) => (
+                    <div key={t.id} className="adm-row">
+                      <label className="adm-row-icon adm-row-icon-upload" style={{ color: t.accent_color || "#ff7fc4", borderColor: `${t.accent_color || "#ff7fc4"}44` }} title="Click to upload icon image">
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                          hidden
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            const url = await uploadIconFile(f, `theme-${t.id}`);
+                            if (url) setThemes((cur) => cur.map((x) => x.id === t.id ? { ...x, icon_url: url } : x));
+                            e.target.value = "";
+                          }}
+                        />
+                        {t.icon_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={t.icon_url} alt="" />
+                        ) : (t.icon || "✦")}
+                      </label>
+                      <div className="adm-row-main">
+                        <input className="adm-inline-title" value={t.name} onChange={(e) => setThemes((cur) => cur.map((x) => x.id === t.id ? { ...x, name: e.target.value } : x))} />
+                        <span className="adm-sub">{kindLabel(t.kind)} · {t.kind === "group" ? `${roomsByTheme.get(t.id) ?? 0} rooms` : "1:1 queue"} · {t.user_limit} seats</span>
+                      </div>
+                      <div className="adm-row-actions">
+                        <button type="button" className={`adm-status ${t.is_active ? "is-on" : ""}`} onClick={() => setThemes((cur) => cur.map((x) => x.id === t.id ? { ...x, is_active: !x.is_active } : x))}>{t.is_active ? "Active" : "Off"}</button>
+                        <button type="button" className="adm-act" disabled={busy === `theme-${t.id}`} onClick={() => void saveTheme(t)}>Save</button>
+                        <button type="button" className="adm-act is-del" disabled={busy === `del-theme-${t.id}`} onClick={() => void deleteTheme(t)}>Delete</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        ) : null}
+
+        {/* ROOMS */}
+        {tab === "rooms" ? (
+          <div className="adm-stack">
+            {showRoomForm ? (
+              <section className="adm-panel adm-drawer">
+                <h2>New group room</h2>
+                <div className="adm-form-grid">
+                  <label className="admin-field"><span>Name</span><input value={roomName} onChange={(e) => setRoomName(e.target.value)} placeholder="Night owls" /></label>
+                  <div className="admin-field"><span>Theme</span>{themeOptions.length ? <AdminSelect value={roomThemeId} options={themeOptions} onChange={setRoomThemeId} ariaLabel="Room theme" /> : <span className="adm-sub">Create a group theme first.</span>}</div>
+                  <label className="admin-field"><span>Seats / shard</span><input type="number" min={LIMIT_MIN} max={LIMIT_MAX} value={roomLimit} onChange={(e) => setRoomLimit(clampLimit(Number(e.target.value || LIMIT_MIN)))} /></label>
+                  <label className="admin-field"><span>Quantity (shards)</span><input type="number" min={1} max={200} value={roomQuantity} onChange={(e) => setRoomQuantity(Math.min(200, Math.max(1, Math.round(Number(e.target.value || 1)))))} /></label>
+                </div>
+                <div className="adm-icon-upload-row">
+                  <div className="adm-icon-preview">
+                    {roomIconUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={roomIconUrl} alt="" />
+                    ) : (
+                      <span>◐</span>
+                    )}
+                  </div>
+                  <label className="adm-upload-btn">
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      hidden
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        const url = await uploadIconFile(f, "room");
+                        if (url) setRoomIconUrl(url);
+                        e.target.value = "";
+                      }}
+                    />
+                    {busy === "upload-room" ? "Uploading..." : roomIconUrl ? "Change icon image" : "Upload icon image"}
+                  </label>
+                  {roomIconUrl ? <button type="button" className="adm-act" onClick={() => setRoomIconUrl(null)}>Remove</button> : null}
+                  <span className="adm-sub">PNG, JPG, WebP, or SVG · max 2 MB</span>
+                </div>
+                <div className="adm-drawer-foot">
+                  <span className="adm-sub">Total capacity: <strong>{clampLimit(roomLimit) * Math.max(1, roomQuantity)}</strong> concurrent seats</span>
+                  <button className="admin-btn admin-btn-small" type="button" disabled={busy === "create-room" || !roomName.trim() || !roomThemeId} onClick={() => void createGroupRoom()}>Create room</button>
+                </div>
+              </section>
+            ) : null}
+
+            <section className="adm-panel">
+              {loading ? <p className="adm-empty">Loading...</p> : groups.length === 0 ? <p className="adm-empty">No group rooms yet. Click Sync rooms.</p> : (
+                <div className="adm-list">
+                  {groups.map((g) => {
+                    const qty = Math.max(1, g.room_quantity ?? 1);
+                    return (
+                      <div key={g.id} className="adm-row">
+                        <label className="adm-row-icon adm-row-icon-upload" title="Click to upload room icon image">
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                            hidden
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
+                              const url = await uploadIconFile(f, `room-${g.id}`);
+                              if (url) setGroups((cur) => cur.map((x) => x.id === g.id ? { ...x, icon_url: url } : x));
+                              e.target.value = "";
+                            }}
+                          />
+                          {g.icon_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={g.icon_url} alt="" />
+                          ) : (themes.find((x) => x.id === g.theme_id)?.icon || "◐")}
+                        </label>
+                        <div className="adm-row-main">
+                          <input className="adm-inline-title" value={g.name} onChange={(e) => setGroups((cur) => cur.map((x) => x.id === g.id ? { ...x, name: e.target.value } : x))} />
+                          <span className="adm-sub">{themes.find((x) => x.id === g.theme_id)?.name ?? "Group"} · {qty * g.user_limit} total seats</span>
+                        </div>
+                        <div className="adm-num-pair">
+                          <label title="Seats per shard"><span>Seats</span><input type="number" min={LIMIT_MIN} max={LIMIT_MAX} value={g.user_limit} onChange={(e) => setGroups((cur) => cur.map((x) => x.id === g.id ? { ...x, user_limit: clampLimit(Number(e.target.value || LIMIT_MIN)) } : x))} /></label>
+                          <label title="Shard quantity"><span>Qty</span><input type="number" min={1} max={200} value={qty} onChange={(e) => setGroups((cur) => cur.map((x) => x.id === g.id ? { ...x, room_quantity: Math.min(200, Math.max(1, Math.round(Number(e.target.value || 1)))) } : x))} /></label>
+                        </div>
+                        <div className="adm-row-actions">
+                          <button type="button" className={`adm-status ${g.is_active ? "is-on" : ""}`} onClick={() => setGroups((cur) => cur.map((x) => x.id === g.id ? { ...x, is_active: !x.is_active } : x))}>{g.is_active ? "Active" : "Off"}</button>
+                          <button type="button" className="adm-act" disabled={busy === `group-${g.id}`} onClick={() => void saveGroupRoom({ ...g, room_quantity: Math.min(200, qty + 1) })}>+1</button>
+                          <button type="button" className="adm-act" disabled={busy === `group-${g.id}`} onClick={() => void saveGroupRoom(g)}>Save</button>
+                          <button type="button" className="adm-act is-del" disabled={busy === `del-group-${g.id}`} onClick={() => void deleteGroupRoom(g)}>Del</button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
+        ) : null}
+
+        {/* MODERATION */}
+        {tab === "moderation" ? (
+          <section className="adm-panel">
+            <div className="adm-toolbar">
+              <input className="adm-search" type="search" value={reportQuery} onChange={(e) => setReportQuery(e.target.value)} placeholder="Search reason or note..." />
+            </div>
+            {loading ? <p className="adm-empty">Loading...</p> : reportsUnavailable ? (
+              <p className="adm-empty">Reports table isn’t accessible under current RLS policies.</p>
+            ) : filteredReports.length === 0 ? (
+              <p className="adm-empty">No reports — rooms are calm.</p>
+            ) : (
+              <div className="adm-list">
+                {filteredReports.map((r) => (
+                  <div key={r.id} className="adm-row">
+                    <div className="adm-row-main">
+                      <strong>{r.reason}</strong>
+                      <span className="adm-sub">{r.note || "No note provided"}</span>
+                    </div>
+                    <span className="adm-sub">{r.phase || "room"} · {r.created_at ? new Date(r.created_at).toLocaleDateString() : "Recent"}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        ) : null}
+
+        {/* USERS */}
+        {tab === "users" ? (
+          <section className="adm-panel">
+            <div className="adm-toolbar">
+              <input className="adm-search" type="search" value={userQuery} onChange={(e) => setUserQuery(e.target.value)} placeholder="Search name or email..." />
+              <div className="admin-chip-group" role="group" aria-label="Filter users">
+                {(["all", "admins", "users", "banned"] as UserFilter[]).map((f) => (
+                  <button key={f} type="button" className={`admin-chip-btn ${userFilter === f ? "is-active" : ""}`} onClick={() => setUserFilter(f)}>
+                    {f[0].toUpperCase() + f.slice(1)}
+                  </button>
+                ))}
               </div>
             </div>
-            {groups.length === 0 ? (
-              <div className="admin-empty">
-                No group rooms yet. Click <strong>Sync rooms</strong> above to load the 4 curated Same Page rooms.
-              </div>
-            ) : (
-              <div className="admin-cap-bars">
-                {groups.map((g) => {
-                  const qty = Math.max(1, g.room_quantity ?? 1);
-                  const total = g.user_limit * qty;
-                  const pct = Math.max(6, Math.round((total / maxRoomSeats) * 100));
+            {loading ? <p className="adm-empty">Loading...</p> : filteredUsers.length === 0 ? <p className="adm-empty">No matching users.</p> : (
+              <div className="adm-list">
+                {filteredUsers.map((u) => {
+                  const banned = !!(u.room_banned_until && Date.parse(u.room_banned_until) > Date.now());
                   return (
-                    <div key={g.id} className="admin-cap-row">
-                      <div className="admin-cap-head">
-                        <strong>{g.name}</strong>
-                        <span className="admin-meta">{qty} × {g.user_limit} = {total} seats {g.is_active ? "" : "(inactive)"}</span>
+                    <div key={u.id} className="adm-row">
+                      <div className="adm-row-main">
+                        <strong>{u.name || "Unnamed user"}</strong>
+                        <span className="adm-sub">{u.email || u.id}</span>
                       </div>
-                      <div className="admin-cap-track">
-                        <span className={`admin-cap-fill ${g.is_active ? "" : "is-muted"}`} style={{ width: `${pct}%` }} />
+                      <span className={`adm-status ${u.is_admin ? "is-on" : ""}`}>{u.is_admin ? "Admin" : "User"}</span>
+                      <div className="adm-row-actions">
+                        <span className={`adm-sub ${banned ? "is-err" : ""}`}>{bannedLabel(u.room_banned_until)}</span>
+                        <button type="button" className="adm-act" onClick={() => void copyUserId(u.id)}>{copiedId === u.id ? "Copied" : "ID"}</button>
+                        {!u.is_admin ? (
+                          <button type="button" className={`adm-act ${banned ? "" : "is-del"}`} disabled={busy === `user-${u.id}`} onClick={() => void toggleBan(u)}>
+                            {banned ? "Unban" : "Ban 7d"}
+                          </button>
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -363,237 +688,8 @@ export function AdminScreen() {
               </div>
             )}
           </section>
-
-          <aside className="admin-overview-side">
-            <section className="admin-card">
-              <div className="admin-card-head"><div><h2 className="admin-card-title">Quick actions</h2></div></div>
-              <div className="admin-quick-grid">
-                <button type="button" className="admin-quick-btn" onClick={() => setTab("themes")}>+ Create theme</button>
-                <button type="button" className="admin-quick-btn" onClick={() => setTab("rooms")}>+ Create room</button>
-                <button type="button" className="admin-quick-btn" onClick={() => setTab("moderation")}>Review reports</button>
-                <button type="button" className="admin-quick-btn" onClick={() => void syncCuratedRooms()} disabled={busy === "sync-curated"}>Sync curated rooms</button>
-              </div>
-            </section>
-
-            <section className="admin-card">
-              <div className="admin-card-head"><div><h2 className="admin-card-title">System health</h2></div></div>
-              <ul className="admin-health-list">
-                <li>
-                  <span>Database connection</span>
-                  <span className="admin-health-badge is-ok">Connected</span>
-                </li>
-                <li>
-                  <span>Room sharding column</span>
-                  <span className={`admin-health-badge ${shardingReady ? "is-ok" : "is-warn"}`}>{shardingReady ? "Ready" : "Run migration"}</span>
-                </li>
-                <li>
-                  <span>Moderation reports table</span>
-                  <span className={`admin-health-badge ${!reportsUnavailable ? "is-ok" : "is-warn"}`}>{!reportsUnavailable ? "Ready" : "Check RLS"}</span>
-                </li>
-                <li>
-                  <span>Active 1-on-1 themes</span>
-                  <span className="admin-health-badge is-ok">{stats.oneToOne}</span>
-                </li>
-              </ul>
-            </section>
-          </aside>
-        </div>
-      ) : null}
-
-      {/* THEMES TAB */}
-      {tab === "themes" ? (
-        <div className="admin-layout" id="admin-content">
-          <section className="admin-card admin-card-form">
-            <div className="admin-card-head"><div><h2 className="admin-card-title">Create theme</h2><p className="admin-card-desc">A theme controls the room vibe and how it appears to users.</p></div></div>
-            <div className="admin-form">
-              <label className="admin-field"><span>Theme name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="For example, Late night talks" maxLength={80} /></label>
-              <label className="admin-field"><span>Tagline (shown to users)</span><input value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="A short vibe line" maxLength={120} /></label>
-              <div className="admin-field-row">
-                <div className="admin-field"><span>Type</span><AdminSelect value={kind} options={KIND_OPTIONS} onChange={setKind} ariaLabel="Theme type" /></div>
-                <label className="admin-field"><span>User limit</span><input type="number" min={LIMIT_MIN} max={LIMIT_MAX} value={limit} onChange={(e) => setLimit(clampLimit(Number(e.target.value || LIMIT_MIN)))} /></label>
-              </div>
-              <div className="admin-field"><span>Visual preset</span>
-                <div className="admin-preset-row">
-                  {THEME_PRESETS.map((p) => (
-                    <button key={p.label} type="button" className={`admin-preset ${accent === p.accent && accentSoft === p.soft ? "is-active" : ""}`} onClick={() => { setAccent(p.accent); setAccentSoft(p.soft); setIcon(p.icon); }}>
-                      <span className="admin-preset-swatch" style={{ background: `linear-gradient(135deg, ${p.accent}, ${p.soft})` }} aria-hidden="true" />
-                      <span>{p.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="admin-field-row">
-                <label className="admin-field"><span>Icon</span><input value={icon} onChange={(e) => setIcon(e.target.value)} maxLength={4} placeholder="✦" /></label>
-                <div className="admin-field"><span>Accent colors</span><div className="admin-color-row"><input className="admin-color" type="color" value={accent} onChange={(e) => setAccent(e.target.value)} aria-label="Accent color" /><input className="admin-color" type="color" value={accentSoft} onChange={(e) => setAccentSoft(e.target.value)} aria-label="Secondary accent color" /></div></div>
-              </div>
-              <div className="admin-field"><span>Preview (how users see it)</span>
-                <div className="admin-theme-preview" style={{ ["--t-accent" as string]: accent, ["--t-soft" as string]: accentSoft }}>
-                  <div className="admin-theme-preview-icon" aria-hidden="true">{icon || "✦"}</div>
-                  <div><div className="admin-theme-preview-name">{name.trim() || "Theme name"}</div><div className="admin-theme-preview-tag">{tagline.trim() || "A short vibe line shown to users."}</div></div>
-                  <span className="admin-theme-preview-kind">{kindLabel(kind)}</span>
-                </div>
-              </div>
-              <div className="admin-form-actions">
-                <button className="admin-btn" type="button" disabled={busy === "create-theme" || !name.trim()} onClick={() => void createTheme()}>{busy === "create-theme" ? "Creating..." : "Create theme"}</button>
-              </div>
-            </div>
-          </section>
-
-          <section className="admin-card">
-            <div className="admin-card-head admin-card-head-row">
-              <div><h2 className="admin-card-title">Themes</h2><p className="admin-card-desc">Edit, activate, delete, or set limits. Users see active themes.</p></div>
-              <div className="admin-filters">
-                <label className="admin-field admin-field-compact"><span className="admin-sr">Search themes</span><input className="admin-input admin-input-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search themes" /></label>
-                <div className="admin-field admin-field-compact"><span className="admin-sr">Filter by type</span><AdminSelect value={kindFilter} options={FILTER_OPTIONS} onChange={setKindFilter} ariaLabel="Filter themes by type" /></div>
-              </div>
-            </div>
-            {loading ? <div className="admin-empty">Loading themes...</div> : filteredThemes.length === 0 ? <div className="admin-empty">{themes.length === 0 ? "No themes yet. Click Sync rooms or create one." : "No themes match this search."}</div> : (
-              <div className="admin-theme-list">
-                {filteredThemes.map((t) => (
-                  <div key={t.id} className="admin-theme-row" style={{ ["--t-accent" as string]: t.accent_color || "#e7b56f", ["--t-soft" as string]: t.accent_soft || "#8fd3d8" }}>
-                    <div className="admin-theme-row-preview">
-                      <div className="admin-theme-preview-icon" aria-hidden="true">{t.icon || "✦"}</div>
-                      <div className="admin-theme-row-main">
-                        <input className="admin-input admin-input-inline-title" value={t.name} onChange={(e) => setThemes((cur) => cur.map((x) => x.id === t.id ? { ...x, name: e.target.value } : x))} aria-label={`Theme name for ${t.name}`} />
-                        <input className="admin-input admin-input-inline-sub" value={t.tagline ?? ""} onChange={(e) => setThemes((cur) => cur.map((x) => x.id === t.id ? { ...x, tagline: e.target.value } : x))} placeholder="Tagline shown to users" aria-label={`Tagline for ${t.name}`} />
-                        <div className="admin-meta">{kindLabel(t.kind)}{t.kind === "group" ? ` · ${roomsByTheme.get(t.id) ?? 0} room${(roomsByTheme.get(t.id) ?? 0) === 1 ? "" : "s"}` : " · 1:1 queue"}</div>
-                      </div>
-                    </div>
-                    <div className="admin-theme-row-controls">
-                      <label className="admin-field admin-field-compact"><span className="admin-sr">Limit</span><input className="admin-input admin-input-limit" type="number" min={LIMIT_MIN} max={LIMIT_MAX} value={t.user_limit} onChange={(e) => setThemes((cur) => cur.map((x) => x.id === t.id ? { ...x, user_limit: clampLimit(Number(e.target.value || LIMIT_MIN)) } : x))} aria-label={`Limit for ${t.name}`} /></label>
-                      <label className="admin-field admin-field-compact"><span className="admin-sr">Accent</span><input className="admin-color" type="color" value={t.accent_color || "#e7b56f"} onChange={(e) => setThemes((cur) => cur.map((x) => x.id === t.id ? { ...x, accent_color: e.target.value } : x))} aria-label={`Accent for ${t.name}`} /></label>
-                      <label className="admin-field admin-field-compact"><span className="admin-sr">Secondary</span><input className="admin-color" type="color" value={t.accent_soft || "#8fd3d8"} onChange={(e) => setThemes((cur) => cur.map((x) => x.id === t.id ? { ...x, accent_soft: e.target.value } : x))} aria-label={`Secondary color for ${t.name}`} /></label>
-                      <button type="button" className={`admin-pill ${t.is_active ? "is-active" : ""}`} aria-pressed={t.is_active} onClick={() => setThemes((cur) => cur.map((x) => x.id === t.id ? { ...x, is_active: !x.is_active } : x))}><span className="admin-pill-dot" aria-hidden="true" />{t.is_active ? "Active" : "Inactive"}</button>
-                      <button className="admin-btn admin-btn-ghost admin-btn-small" type="button" disabled={busy === `theme-${t.id}`} onClick={() => void saveTheme(t)}>{busy === `theme-${t.id}` ? "Saving..." : "Save"}</button>
-                      <button className="admin-btn admin-btn-danger admin-btn-small" type="button" disabled={busy === `del-theme-${t.id}`} onClick={() => void deleteTheme(t)}>Delete</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-      ) : null}
-
-      {/* ROOMS TAB */}
-      {tab === "rooms" ? (
-        <div className="admin-layout" id="admin-content">
-          <section className="admin-card admin-card-form">
-            <div className="admin-card-head"><div><h2 className="admin-card-title">Create group room</h2><p className="admin-card-desc">Pick a group theme, set seats per room, and choose how many shards to run.</p></div></div>
-            <div className="admin-form">
-              <label className="admin-field"><span>Room name</span><input value={roomName} onChange={(e) => setRoomName(e.target.value)} placeholder="For example, Night owls" maxLength={80} /></label>
-              <div className="admin-field"><span>Theme</span>
-                {themeOptions.length > 0 ? <AdminSelect value={roomThemeId} options={themeOptions} onChange={setRoomThemeId} ariaLabel="Room theme" /> : <div className="admin-empty">Create a group theme first.</div>}
-              </div>
-              <div className="admin-field-row">
-                <label className="admin-field"><span>Seats per room</span><input type="number" min={LIMIT_MIN} max={LIMIT_MAX} value={roomLimit} onChange={(e) => setRoomLimit(clampLimit(Number(e.target.value || LIMIT_MIN)))} /></label>
-                <label className="admin-field"><span>Room quantity (shards)</span><input type="number" min={1} max={200} value={roomQuantity} onChange={(e) => setRoomQuantity(Math.min(200, Math.max(1, Math.round(Number(e.target.value || 1)))))} /></label>
-              </div>
-              <p className="admin-meta">Total capacity: <strong>{clampLimit(roomLimit) * Math.max(1, roomQuantity)}</strong> concurrent users across {Math.max(1, roomQuantity)} lightweight instance{roomQuantity === 1 ? "" : "s"}.</p>
-              <div className="admin-form-actions"><button className="admin-btn" type="button" disabled={busy === "create-room" || !roomName.trim() || !roomThemeId} onClick={() => void createGroupRoom()}>{busy === "create-room" ? "Creating..." : "Create room"}</button></div>
-            </div>
-          </section>
-          <section className="admin-card">
-            <div className="admin-card-head"><div><h2 className="admin-card-title">Group rooms</h2><p className="admin-card-desc">Scale shards up with one click, edit seats, preview, or delete.</p></div></div>
-            {loading ? <div className="admin-empty">Loading rooms...</div> : groups.length === 0 ? <div className="admin-empty">No group rooms yet. Click Sync rooms or create one.</div> : (
-              <div className="admin-table-wrap">
-                <table className="admin-table"><thead><tr><th>Name</th><th>Theme</th><th className="admin-th-limit">Seats</th><th className="admin-th-limit">Qty</th><th className="admin-th-status">Status</th><th className="admin-th-actions"><span className="admin-sr">Actions</span></th></tr></thead>
-                  <tbody>{groups.map((g) => (
-                    <tr key={g.id}>
-                      <td className="admin-cell-name">
-                        <input className="admin-input admin-input-inline-title" value={g.name} onChange={(e) => setGroups((cur) => cur.map((x) => x.id === g.id ? { ...x, name: e.target.value } : x))} aria-label={`Room name ${g.name}`} />
-                        <div className="admin-meta">{(g.room_quantity ?? 1) * g.user_limit} total seats{g.slug ? ` · /rooms/${g.slug}` : ""}</div>
-                      </td>
-                      <td><span className="admin-type">{g.theme_id ? (themes.find((x) => x.id === g.theme_id)?.name ?? "Group theme") : "No theme"}</span></td>
-                      <td className="admin-cell-limit"><label className="admin-field admin-field-compact"><span className="admin-sr">Seats per room</span><input className="admin-input admin-input-limit" type="number" min={LIMIT_MIN} max={LIMIT_MAX} value={g.user_limit} onChange={(e) => setGroups((cur) => cur.map((x) => x.id === g.id ? { ...x, user_limit: clampLimit(Number(e.target.value || LIMIT_MIN)) } : x))} /></label></td>
-                      <td className="admin-cell-limit"><label className="admin-field admin-field-compact"><span className="admin-sr">Room quantity</span><input className="admin-input admin-input-limit" type="number" min={1} max={200} value={g.room_quantity ?? 1} onChange={(e) => setGroups((cur) => cur.map((x) => x.id === g.id ? { ...x, room_quantity: Math.min(200, Math.max(1, Math.round(Number(e.target.value || 1)))) } : x))} /></label></td>
-                      <td className="admin-cell-status"><button type="button" className={`admin-pill ${g.is_active ? "is-active" : ""}`} aria-pressed={g.is_active} onClick={() => setGroups((cur) => cur.map((x) => x.id === g.id ? { ...x, is_active: !x.is_active } : x))}><span className="admin-pill-dot" aria-hidden="true" />{g.is_active ? "Active" : "Inactive"}</button></td>
-                      <td className="admin-cell-actions">
-                        <div className="admin-row-btns">
-                          <button className="admin-btn admin-btn-ghost admin-btn-small" type="button" disabled={busy === `group-${g.id}`} onClick={() => void scaleRoomPlusOne(g)}>+1 shard</button>
-                          <button className="admin-btn admin-btn-ghost admin-btn-small" type="button" disabled={busy === `group-${g.id}`} onClick={() => void saveGroupRoom(g)}>{busy === `group-${g.id}` ? "Saving..." : "Save"}</button>
-                          <button className="admin-btn admin-btn-danger admin-btn-small" type="button" disabled={busy === `del-group-${g.id}`} onClick={() => void deleteGroupRoom(g)}>Del</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}</tbody></table>
-              </div>
-            )}
-          </section>
-        </div>
-      ) : null}
-
-      {/* MODERATION TAB */}
-      {tab === "moderation" ? (
-        <section className="admin-card" id="admin-content">
-          <div className="admin-card-head admin-card-head-row">
-            <div><h2 className="admin-card-title">Moderation reports</h2><p className="admin-card-desc">Safety reports submitted from 1-on-1 rooms and instant chat.</p></div>
-            <div className="admin-filters">
-              <label className="admin-field admin-field-compact"><span className="admin-sr">Search reports</span><input className="admin-input admin-input-search" type="search" value={reportQuery} onChange={(e) => setReportQuery(e.target.value)} placeholder="Search reason or note" /></label>
-            </div>
-          </div>
-          {loading ? <div className="admin-empty">Loading reports...</div> : reportsUnavailable ? (
-            <div className="admin-empty">Reports table is not accessible with current RLS policies. Apply the latest Supabase migrations to inspect live reports.</div>
-          ) : filteredReports.length === 0 ? (
-            <div className="admin-empty">No moderation reports yet — the rooms are calm.</div>
-          ) : (
-            <div className="admin-report-list">
-              {filteredReports.map((r) => (
-                <article key={r.id} className="admin-report-card">
-                  <div className="admin-report-head">
-                    <strong>{r.reason}</strong>
-                    <span className="admin-meta">{r.phase || "room"} · {r.created_at ? new Date(r.created_at).toLocaleString() : "Recent"}</span>
-                  </div>
-                  {r.note ? <p className="admin-report-note">{r.note}</p> : <p className="admin-meta">No additional note provided.</p>}
-                  {r.room_id ? <span className="admin-meta">Room ID: {r.room_id}</span> : null}
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-      ) : null}
-
-      {/* USERS TAB */}
-      {tab === "users" ? (
-        <section className="admin-card" id="admin-content">
-          <div className="admin-card-head admin-card-head-row">
-            <div><h2 className="admin-card-title">Users</h2><p className="admin-card-desc">Filter by role or ban status. Ban blocks room access for 7 days (reversible).</p></div>
-            <div className="admin-filters">
-              <div className="admin-chip-group" role="group" aria-label="Filter users">
-                {(["all", "admins", "users", "banned"] as UserFilter[]).map((f) => (
-                  <button key={f} type="button" className={`admin-chip-btn ${userFilter === f ? "is-active" : ""}`} onClick={() => setUserFilter(f)}>
-                    {f === "all" ? "All" : f === "admins" ? "Admins" : f === "users" ? "Users" : "Banned"}
-                  </button>
-                ))}
-              </div>
-              <label className="admin-field admin-field-compact"><span className="admin-sr">Search users</span><input className="admin-input admin-input-search" type="search" value={userQuery} onChange={(e) => setUserQuery(e.target.value)} placeholder="Search name, email, or ID" /></label>
-            </div>
-          </div>
-          {loading ? <div className="admin-empty">Loading users...</div> : filteredUsers.length === 0 ? <div className="admin-empty">{users.length === 0 ? "No user profiles visible. Confirm the admin RLS policy/migration is applied." : "No users match this filter."}</div> : (
-            <div className="admin-table-wrap">
-              <table className="admin-table"><thead><tr><th>User</th><th>Role</th><th>Status</th><th className="admin-th-actions"><span className="admin-sr">Actions</span></th></tr></thead>
-                <tbody>{filteredUsers.map((u) => {
-                  const banned = !!(u.room_banned_until && Date.parse(u.room_banned_until) > Date.now());
-                  return (
-                    <tr key={u.id}>
-                      <td className="admin-cell-name"><div className="admin-strong">{u.name || "Unnamed user"}</div><div className="admin-meta">{u.email || u.id}</div></td>
-                      <td><span className="admin-type">{u.is_admin ? "Admin" : "User"}</span></td>
-                      <td><span className={`admin-type ${banned ? "is-danger" : ""}`}>{bannedLabel(u.room_banned_until)}</span></td>
-                      <td className="admin-cell-actions">
-                        <div className="admin-row-btns">
-                          <button className="admin-btn admin-btn-ghost admin-btn-small" type="button" onClick={() => void copyUserId(u.id)}>{copiedId === u.id ? "Copied" : "Copy ID"}</button>
-                          {u.is_admin ? <span className="admin-meta">Protected</span> : (
-                            <button className="admin-btn admin-btn-ghost admin-btn-small" type="button" disabled={busy === `user-${u.id}`} onClick={() => void toggleBan(u)}>{busy === `user-${u.id}` ? "Saving..." : banned ? "Unban" : "Ban 7d"}</button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}</tbody></table>
-            </div>
-          )}
-        </section>
-      ) : null}
-    </main>
+        ) : null}
+      </main>
+    </div>
   );
 }

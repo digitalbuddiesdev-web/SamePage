@@ -10983,3 +10983,132 @@ input:focus,textarea:focus,select:focus{outline:2px solid rgba(231,181,111,.35);
     display: none;
   }
 }
+
+/* ---------------------------------------------------------
+   Hero Compact Room Picker & Auto Dropdown (>3 rooms)
+   --------------------------------------------------------- */
+.hero-theme-compact-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.theme-pick-compact {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+}
+
+.hero-room-icon-box {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.theme-pick-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hero-room-select {
+  position: relative;
+  width: 100%;
+}
+
+.hero-room-trigger {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px 6px 9px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(14, 17, 29, 0.72);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.hero-room-trigger:hover {
+  border-color: rgba(114, 127, 255, 0.5);
+  background: rgba(20, 24, 42, 0.85);
+}
+
+.hero-room-trigger-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hero-room-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-room-caret {
+  font-size: 12px;
+  color: rgba(219, 226, 244, 0.65);
+}
+
+.hero-room-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(12, 15, 26, 0.96);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 22px 48px -18px rgba(0, 0, 0, 0.82);
+}
+
+.hero-room-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #dbe2f4;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hero-room-option:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.hero-room-option.is-active {
+  background: rgba(114, 127, 255, 0.22);
+  color: #ffffff;
+}

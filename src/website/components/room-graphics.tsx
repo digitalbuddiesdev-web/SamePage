@@ -116,10 +116,63 @@ export function CreativePrismIcon({ size = 44, className = "" }: IconProps) {
   );
 }
 
+export function StargazerIcon({ size = 44, className = "" }: IconProps) {
+  return (
+    <svg className={`room-glyph ${className}`} width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect x="6" y="6" width="52" height="52" rx="16" fill="rgba(111,168,255,0.09)" stroke="#6fa8ff" strokeOpacity="0.45" />
+      <circle className="rg-orbit-slow" cx="32" cy="32" r="16" stroke="#a78bfa" strokeOpacity="0.4" strokeDasharray="4 6" strokeWidth="1.3" />
+      <path className="rg-pulse" d="M32 17l2.6 8.2L43 28l-8.4 2.8L32 39l-2.6-8.2L21 28l8.4-2.8L32 17Z" fill="rgba(111,168,255,0.32)" stroke="#6fa8ff" strokeWidth="1.4" strokeLinejoin="round" />
+      <circle className="rg-pulse" cx="46" cy="19" r="2" fill="#a78bfa" />
+    </svg>
+  );
+}
+
+export function HonestQuestionsIcon({ size = 44, className = "" }: IconProps) {
+  return (
+    <svg className={`room-glyph ${className}`} width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect x="6" y="6" width="52" height="52" rx="16" fill="rgba(255,138,122,0.09)" stroke="#ff8a7a" strokeOpacity="0.48" />
+      <path className="rg-float-left" d="M18 24a8 8 0 0 1 8-8h12a8 8 0 0 1 8 8v8a8 8 0 0 1-8 8h-6l-6 6v-6h0a8 8 0 0 1-8-8v-8Z" fill="rgba(255,138,122,0.18)" stroke="#ff8a7a" strokeWidth="1.6" strokeLinejoin="round" />
+      <circle className="rg-pulse" cx="27" cy="28" r="2" fill="#ffffff" />
+      <circle className="rg-pulse" cx="37" cy="28" r="2" fill="#ff7fc4" />
+    </svg>
+  );
+}
+
+export function FilmClubIcon({ size = 44, className = "" }: IconProps) {
+  return (
+    <svg className={`room-glyph ${className}`} width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect x="6" y="6" width="52" height="52" rx="16" fill="rgba(244,162,97,0.09)" stroke="#f4a261" strokeOpacity="0.48" />
+      <g className="rg-spin">
+        <circle cx="32" cy="32" r="15" stroke="#f4a261" strokeWidth="1.6" />
+        <circle cx="32" cy="22" r="2.6" fill="#e07a9a" />
+        <circle cx="32" cy="42" r="2.6" fill="#f4a261" />
+        <circle cx="22" cy="32" r="2.6" fill="#f4a261" />
+        <circle cx="42" cy="32" r="2.6" fill="#e07a9a" />
+      </g>
+      <circle className="rg-pulse" cx="32" cy="32" r="2.2" fill="#ffffff" />
+    </svg>
+  );
+}
+
+export function NightOwlsIcon({ size = 44, className = "" }: IconProps) {
+  return (
+    <svg className={`room-glyph ${className}`} width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect x="6" y="6" width="52" height="52" rx="16" fill="rgba(94,234,212,0.08)" stroke="#5eead4" strokeOpacity="0.45" />
+      <path className="rg-prism-float" d="M36 18a14 14 0 1 0 10 23 11 11 0 1 1-10-23Z" fill="rgba(94,234,212,0.22)" stroke="#5eead4" strokeWidth="1.6" strokeLinejoin="round" />
+      <circle className="rg-pulse" cx="44" cy="21" r="2.2" fill="#6366f1" />
+      <circle className="rg-pulse" cx="48" cy="28" r="1.5" fill="#ffffff" />
+    </svg>
+  );
+}
+
 export function RoomIcon({ slug, size = 44, className = "" }: { slug: RoomSlug; size?: number; className?: string }) {
   if (slug === "velvet-blind-date") return <BlindDateVeilIcon size={size} className={className} />;
+  if (slug === "stargazer-lounge") return <StargazerIcon size={size} className={className} />;
+  if (slug === "honest-questions") return <HonestQuestionsIcon size={size} className={className} />;
   if (slug === "midnight-music") return <MusicVinylIcon size={size} className={className} />;
   if (slug === "rainy-chai-club") return <RainChaiIcon size={size} className={className} />;
+  if (slug === "night-film-club") return <FilmClubIcon size={size} className={className} />;
+  if (slug === "city-night-owls") return <NightOwlsIcon size={size} className={className} />;
   return <CreativePrismIcon size={size} className={className} />;
 }
 

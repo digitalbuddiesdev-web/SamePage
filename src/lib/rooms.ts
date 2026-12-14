@@ -1,8 +1,12 @@
 export type RoomSlug =
   | "velvet-blind-date"
+  | "stargazer-lounge"
+  | "honest-questions"
   | "midnight-music"
   | "rainy-chai-club"
-  | "creative-sparks";
+  | "creative-sparks"
+  | "night-film-club"
+  | "city-night-owls";
 
 export type RoomCategory = "one-to-one" | "group";
 
@@ -154,9 +158,135 @@ export const CURATED_ROOMS: readonly CuratedRoom[] = [
     hostAlias: "Prism Desk",
     openingLine: "Lights are low, ideas are open. What are you quietly obsessed with building or learning?",
     replies: [
-      "That’s genuinely cool — most people wait for permission to start something like that.",
-      "Instant respect for anyone creating things after a long weekday.",
       "We should definitely compare notes on that before the room wraps.",
+    ],
+  },
+  {
+    slug: "stargazer-lounge",
+    index: "05",
+    category: "one-to-one",
+    name: "Stargazer Lounge",
+    eyebrow: "QUIET · 1-ON-1",
+    tagline: "Slow astronomy, late-night questions, and calm silence.",
+    description:
+      "A curved glass rooftop observatory for unhurried one-on-one conversation under midnight starlight. Zero noise, zero pressure.",
+    schedule: "Open 24/7 · Peak 10:30 PM",
+    capacity: "2 per room · Auto-scaled",
+    shardCount: 100,
+    seatsPerRoom: 2,
+    format: "Anonymous Text or Veiled Audio",
+    image: "/rooms/stargazer-lounge.jpg",
+    imageAlt: "Curved glass rooftop observatory at midnight under soft sapphire starlight",
+    accent: "#6fa8ff",
+    accentSoft: "#a78bfa",
+    vibeTags: ["Calm Pace", "Deep Talks", "Night Sky"],
+    prompts: [
+      "What question about life keeps coming back to you at midnight?",
+      "If you could wake up in any place on Earth tomorrow, where?",
+      "Do you think silence with someone feels awkward or peaceful?",
+    ],
+    hostAlias: "North Star",
+    openingLine: "Sky’s clear up here tonight. Are you a big-questions thinker or more in the moment?",
+    replies: [
+      "That answer tells me a lot — in a really good way.",
+      "It’s rare finding someone who doesn’t rush past a quiet pause.",
+      "I’d listen to a two-hour conversation about that without checking my phone once.",
+    ],
+  },
+  {
+    slug: "honest-questions",
+    index: "06",
+    category: "one-to-one",
+    name: "Honest Questions",
+    eyebrow: "SKIP SMALL TALK · 1-ON-1",
+    tagline: "No 'hey what’s up'. Start directly with one real question.",
+    description:
+      "Two sculptural armchairs, warm coral lighting, and a deck of honest prompts designed to create instant closeness in minutes.",
+    schedule: "9:00 PM IST · Nightly",
+    capacity: "2 per room · Auto-scaled",
+    shardCount: 80,
+    seatsPerRoom: 2,
+    format: "Prompt-Led 1-on-1",
+    image: "/rooms/honest-questions.jpg",
+    imageAlt: "Minimalist frosted glass lounge with two armchairs under warm coral light",
+    accent: "#ff8a7a",
+    accentSoft: "#ff7fc4",
+    vibeTags: ["Real Talk", "No Small Talk", "Warm Glow"],
+    prompts: [
+      "What’s something people almost always misjudge about you?",
+      "When did you last feel genuinely proud of yourself?",
+      "What makes a conversation feel instantly safe to you?",
+    ],
+    hostAlias: "First Spark",
+    openingLine: "Skipping small talk completely. What’s one thing you wish people asked you more often?",
+    replies: [
+      "Respect for answering that honestly on line one.",
+      "That’s the kind of question that usually takes three dates to reach.",
+      "Feels refreshing talking to someone who actually means what they type.",
+    ],
+  },
+  {
+    slug: "night-film-club",
+    index: "07",
+    category: "group",
+    name: "Night Film Club",
+    eyebrow: "GROUP LOUNGE · SHARDED",
+    tagline: "Debate ending scenes, comfort rewatches, and cinema obsessives.",
+    description:
+      "A boutique midnight screening lounge for movie lovers. Share underrated recs, hot takes, and the films that stayed with you.",
+    schedule: "Open 24/7 · Peak 9:30 PM",
+    capacity: "10 × 18 seats = 180",
+    shardCount: 10,
+    seatsPerRoom: 18,
+    format: "Cinema Prompts & Text",
+    image: "/rooms/night-film-club.jpg",
+    imageAlt: "Boutique midnight screening lounge bathed in warm amber and rose projector beams",
+    accent: "#f4a261",
+    accentSoft: "#e07a9a",
+    vibeTags: ["Comfort Films", "Plot Twists", "Hot Takes"],
+    prompts: [
+      "A movie ending that lives rent-free in your head?",
+      "Comfort rewatch when the week completely drains you?",
+      "Drop one underrated film everyone in here needs to watch.",
+    ],
+    hostAlias: "Late Reel",
+    openingLine: "Lights down, projector humming. What’s the last film that genuinely stuck with you?",
+    replies: [
+      "Instant watchlist add. That cinematography alone is unforgettable.",
+      "Okay, hot take respected — I’m rewatching that this weekend.",
+      "Nobody warns you how rare a great late-night film debate is.",
+    ],
+  },
+  {
+    slug: "city-night-owls",
+    index: "08",
+    category: "group",
+    name: "City Night Owls",
+    eyebrow: "2 AM GROUP · SHARDED",
+    tagline: "For 2 AM thinkers, quiet drives, and strangers still awake.",
+    description:
+      "High-rise electric cyan skyline views with calm, witty banter for everyone who comes alive once the city finally slows down.",
+    schedule: "Open 24/7 · Peak 12 AM",
+    capacity: "12 × 20 seats = 240",
+    shardCount: 12,
+    seatsPerRoom: 20,
+    format: "Sharded Night Chat",
+    image: "/rooms/city-night-owls.jpg",
+    imageAlt: "High-rise glass lounge overlooking a glowing cyan and indigo city skyline at 2 AM",
+    accent: "#5eead4",
+    accentSoft: "#6366f1",
+    vibeTags: ["2 AM Crew", "City Lights", "Zero Rush"],
+    prompts: [
+      "What keeps you awake past midnight — work, thoughts, or peace?",
+      "Favorite late-night drive song or snack?",
+      "Describe your city at 2 AM in three words.",
+    ],
+    hostAlias: "Skyline 02",
+    openingLine: "City’s finally quiet below us. Why are you still up tonight?",
+    replies: [
+      "2 AM peace is unmatched — zero expectations, zero pings.",
+      "That’s a certified night-owl answer right there.",
+      "Glad this room stays open when the rest of the world logs off.",
     ],
   },
 ];
