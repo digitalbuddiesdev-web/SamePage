@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { RoomMiniGame } from "@/website/components/room-minigame";
 import { AnimatedSwitch } from "@/website/components/ui/animated-switch";
+import { LiveKitVeiledStage } from "@/website/components/livekit-veiled-stage";
 import { VideoStage } from "@/website/components/video-stage";
 import { detectContactDetail } from "@/lib/safety";
 import { interestOptions, prompts } from "@/lib/sample";
@@ -632,14 +633,25 @@ export function InstantChatScreen() {
           >
             {videoMode && pair ? (
               <div className="omegle-video-col">
-                <VideoStage
-                  layout="omegle-stack"
-                  mutualClear={youClear && themClear}
-                  messageCount={messages.filter((m) => m.from !== "system").length}
-                  roomId={pair.isBotFallback ? null : pair.roomId}
-                  strangerAlias={pair.partnerAlias}
-                  typing={partnerTyping}
-                />
+                {pair.isBotFallback ? (
+                  <VideoStage
+                    layout="omegle-stack"
+                    mutualClear={youClear && themClear}
+                    messageCount={messages.filter((m) => m.from !== "system").length}
+                    roomId={null}
+                    strangerAlias={pair.partnerAlias}
+                    typing={partnerTyping}
+                  />
+                ) : (
+                  <LiveKitVeiledStage
+                    roomName={`sp-instant-${pair.roomId}`}
+                    identity={guestId}
+                    displayName={myAlias}
+                    partnerAlias={pair.partnerAlias}
+                    blurPx={Math.max(4, 18 - messages.filter((m) => m.from !== "system").length * 2)}
+                    unveiled={youClear && themClear}
+                  />
+                )}
               </div>
             ) : null}
 

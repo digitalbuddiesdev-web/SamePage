@@ -13,6 +13,8 @@
     "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/postcss": "^4.3.5",
     "framer-motion": "^15.0.2",
+    "livekit-client": "^2.26.3",
+    "livekit-server-sdk": "^2.20.2",
     "next": "^15.5.7",
     "postcss": "^8.5.34",
     "react": "^19.1.0",

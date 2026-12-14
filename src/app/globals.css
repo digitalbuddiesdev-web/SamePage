@@ -11112,3 +11112,119 @@ input:focus,textarea:focus,select:focus{outline:2px solid rgba(231,181,111,.35);
   background: rgba(114, 127, 255, 0.22);
   color: #ffffff;
 }
+
+/* ---------------------------------------------------------
+   LiveKit Veiled Video Stage (.lk-*)
+   --------------------------------------------------------- */
+.lk-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+
+.lk-tile {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #080a14;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: border-color 240ms ease, box-shadow 240ms ease;
+}
+
+.lk-tile.is-speaking {
+  border-color: rgba(255, 127, 196, 0.65);
+  box-shadow: 0 0 0 2px rgba(255, 127, 196, 0.28);
+}
+
+.lk-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: filter 420ms ease;
+}
+
+.lk-mirror {
+  transform: scaleX(-1);
+}
+
+.lk-waiting {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: rgba(235, 240, 252, 0.78);
+  background: radial-gradient(circle at 50% 45%, rgba(114, 127, 255, 0.18), rgba(7, 8, 15, 0.92));
+}
+
+.lk-tile-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lk-label {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(7, 8, 15, 0.76);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.lk-controls {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.lk-pill {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(7, 8, 15, 0.78);
+  color: #dbe2f4;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lk-pill[aria-pressed="true"] {
+  background: rgba(114, 127, 255, 0.28);
+  border-color: rgba(114, 127, 255, 0.6);
+  color: #ffffff;
+}
+
+.lk-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(232, 111, 111, 0.12);
+  border: 1px solid rgba(232, 111, 111, 0.28);
+  color: #f6bcbc;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .lk-stage {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+}
