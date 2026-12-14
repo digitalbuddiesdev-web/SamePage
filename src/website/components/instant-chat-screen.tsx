@@ -503,14 +503,16 @@ export function InstantChatScreen() {
         </div>
       </header>
 
-      <div className="instant-head instant-head-compact">
-        <div>
-          <h1 id="instant-title">Instant stranger chat</h1>
-          <p className="lede">
-            Zero signup. Pair by shared interests with text or veiled video, 1-tap Next stranger, and optional mutual reveal.
-          </p>
+      {phase === "lobby" ? (
+        <div className="instant-head instant-head-compact">
+          <div>
+            <h1 id="instant-title">Instant stranger chat</h1>
+            <p className="lede">
+              Zero signup. Pair by shared interests with text or veiled video, 1-tap Next stranger, and optional mutual reveal.
+            </p>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <AnimatePresence mode="wait">
         {phase === "lobby" ? (

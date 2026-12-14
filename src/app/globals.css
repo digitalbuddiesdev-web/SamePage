@@ -10974,7 +10974,20 @@ input:focus,textarea:focus,select:focus{outline:2px solid rgba(231,181,111,.35);
 .instant-window-shell {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
+  min-height: calc(100svh - 50px);
+}
+
+.instant-room-wrap .instant-chat-box,
+.omegle-split-layout {
+  min-height: clamp(540px, calc(100svh - 118px), 860px);
+}
+
+.instant-searching {
+  width: min(640px, 100%);
+  margin: auto;
+  min-height: 360px;
+  justify-content: center;
 }
 
 .instant-window-bar {
