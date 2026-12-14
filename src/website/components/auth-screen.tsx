@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import { MotionArtCard, SafetyPrismGraphic } from "@/website/components/art-showcase";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 
@@ -134,82 +135,120 @@ export function AuthScreen() {
             </div>
           ) : (
             <>
-              <div className="portal-segment" role="tablist" aria-label="Authentication method" style={{ marginBottom: 14 }}>
-                <button type="button" role="tab" aria-selected={mode === "signin"} className="portal-segment-btn" onClick={() => { setMode("signin"); setStatus("idle"); setMessage(null); }}>
-                  Sign in
+              <div className="auth-mode-switch" role="tablist" aria-label="Authentication method">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "signin"}
+                  className={`auth-mode-btn ${mode === "signin" ? "is-active" : ""}`}
+                  onClick={() => { setMode("signin"); setStatus("idle"); setMessage(null); }}
+                >
+                  {mode === "signin" ? (
+                    <motion.span
+                      layoutId="auth-mode-glide"
+                      className="auth-mode-glide"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span>Sign in</span>
                 </button>
-                <button type="button" role="tab" aria-selected={mode === "signup"} className="portal-segment-btn" onClick={() => { setMode("signup"); setStatus("idle"); setMessage(null); }}>
-                  Create account
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "signup"}
+                  className={`auth-mode-btn ${mode === "signup" ? "is-active" : ""}`}
+                  onClick={() => { setMode("signup"); setStatus("idle"); setMessage(null); }}
+                >
+                  {mode === "signup" ? (
+                    <motion.span
+                      layoutId="auth-mode-glide"
+                      className="auth-mode-glide"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span>Create account</span>
                 </button>
               </div>
 
-              <form className="auth-form" onSubmit={handleSubmit}>
-                {mode === "signup" ? (
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.form
+                  key={mode}
+                  className="auth-form"
+                  onSubmit={handleSubmit}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  {mode === "signup" ? (
+                    <div className="field">
+                      <label htmlFor="auth-name">First name</label>
+                      <input
+                        id="auth-name"
+                        type="text"
+                        autoComplete="given-name"
+                        placeholder="How matches see you after reveal"
+                        maxLength={40}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                    </div>
+                  ) : null}
+
                   <div className="field">
-                    <label htmlFor="auth-name">First name</label>
+                    <label htmlFor="auth-email">Email</label>
                     <input
-                      id="auth-name"
-                      type="text"
-                      autoComplete="given-name"
-                      placeholder="How matches see you after reveal"
-                      maxLength={40}
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      id="auth-email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="you@example.com"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
                     />
                   </div>
-                ) : null}
 
-                <div className="field">
-                  <label htmlFor="auth-email">Email</label>
-                  <input
-                    id="auth-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-
-                <div className="field">
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <label htmlFor="auth-password">Password</label>
-                    <button
-                      type="button"
-                      className="feature-link"
-                      style={{ background: "none", border: 0, padding: 0, fontSize: 12, cursor: "pointer" }}
-                      onClick={() => setShowPassword((v) => !v)}
-                    >
-                      {showPassword ? "Hide" : "Show"}
-                    </button>
+                  <div className="field">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <label htmlFor="auth-password">Password</label>
+                      <button
+                        type="button"
+                        className="feature-link"
+                        style={{ background: "none", border: 0, padding: 0, fontSize: 12, cursor: "pointer" }}
+                        onClick={() => setShowPassword((v) => !v)}
+                      >
+                        {showPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                    <input
+                      id="auth-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                      placeholder={mode === "signup" ? "At least 6 characters" : "Enter your password"}
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
                   </div>
-                  <input
-                    id="auth-password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                    placeholder={mode === "signup" ? "At least 6 characters" : "Enter your password"}
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
 
-                <button
-                  className="btn"
-                  type="submit"
-                  disabled={!email.trim() || !password || status === "busy"}
-                >
-                  {status === "busy"
-                    ? "Please wait..."
-                    : mode === "signin"
-                      ? "Sign in"
-                      : "Create account & continue"}
-                </button>
+                  <button
+                    className="btn"
+                    type="submit"
+                    disabled={!email.trim() || !password || status === "busy"}
+                  >
+                    {status === "busy"
+                      ? "Please wait..."
+                      : mode === "signin"
+                        ? "Sign in"
+                        : "Create account & continue"}
+                  </button>
 
-                {message ? <p className={status === "error" ? "field-error" : "field-hint"} role="status">{message}</p> : null}
-              </form>
+                  {message ? <p className={status === "error" ? "field-error" : "field-hint"} role="status">{message}</p> : null}
+                </motion.form>
+              </AnimatePresence>
             </>
           )}
 
