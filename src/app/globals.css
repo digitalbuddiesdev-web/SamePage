@@ -11325,13 +11325,26 @@ input:focus,textarea:focus,select:focus{outline:2px solid rgba(231,181,111,.35);
    --------------------------------------------------------- */
 .instant-head-compact {
   width: min(760px, 100%);
-  margin: 4px auto 0;
+  margin: 6px auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.instant-head-compact > div {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
 }
 
 .instant-head-compact .lede {
   margin: 6px auto 0;
-  max-width: 48ch;
+  max-width: 50ch;
+  text-align: center;
 }
 
 .instant-lobby-v2 {
