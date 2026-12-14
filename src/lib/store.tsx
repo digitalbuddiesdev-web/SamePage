@@ -1,848 +1,175 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import {
-  computeSharedSignals,
-  getPartnerById,
-  pickPartner,
-  roomMs,
-  themedNights,
-} from "./sample";
-import type {
-  ChatMessage,
-  MatchThread,
-  ModerationReport,
-  Night,
-  NightRecord,
-  PreviewState,
-  Profile,
-  RoomMode,
-  Vote,
-  WavelengthAnswers,
-} from "./types";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { roomMs, themedNights } from "./sample";
+import type { MatchThread, Night, PreviewState, Profile, RoomMode, Vote, WavelengthAnswers } from "./types";
 import { createClient as createSupabaseClient } from "./supabase/client";
 
-const storageKey = "same-page.platform.v2";
-const legacyStorageKey = "same-page.preview.v1";
+const storageKey = "same-page.ui.v1";
+const emptyWavelength = (): WavelengthAnswers => ({ deck: {}, scenarios: {}, dailyQuestion: "" });
+const emptyNight = (mode: RoomMode = "text"): Night => ({ phase: "idle", roomId: undefined, mode, partnerId: "pending", themeTitle: themedNights[0].title, startedAt: null, ended: false, yourVote: null, partnerAgrees: false, messages: [], repliesSent: 0, reported: false });
+const emptyState: PreviewState = { profile: null, wavelength: emptyWavelength(), night: emptyNight(), matches: [], history: [], reports: [], doorOverride: "auto" };
 
-function emptyWavelength(): WavelengthAnswers {
-  return {
-    deck: {},
-    scenarios: {},
-    dailyQuestion: "",
-  };
-}
-
-function emptyNight(partnerId = "kabir-sethi", partnerAgrees = true, mode: RoomMode = "text"): Night {
-  return {
-    phase: "idle",
-    roomId: undefined,
-    mode,
-    partnerId,
-    themeTitle: themedNights[0].title,
-    startedAt: null,
-    ended: false,
-    yourVote: null,
-    partnerAgrees,
-    messages: [],
-    repliesSent: 0,
-    reported: false,
-  };
-}
-
-const emptyState: PreviewState = {
-  profile: null,
-  wavelength: emptyWavelength(),
-  night: emptyNight(),
-  matches: [],
-  history: [],
-  reports: [],
-  doorOverride: "auto",
-};
-
+type JoinArgs = { mode?: RoomMode; themeId?: string | null; themeTitle?: string };
 type Store = {
-  ready: boolean;
-  state: PreviewState;
-  partnerTyping: boolean;
-  saveProfile: (profile: Profile) => void;
+  ready: boolean; state: PreviewState; partnerTyping: boolean; sessionEmail: string | null; sessionUserId: string | null; authLoading: boolean;
+  refreshSession: () => Promise<void>;
+  saveProfile: (profile: Profile) => Promise<string | null>;
   setDeckAnswer: (cardId: string, option: string) => void;
   setScenarioAnswer: (cardId: string, option: string) => void;
   setDailyQuestion: (answer: string) => void;
   setDoorOverride: (mode: "auto" | "open") => void;
   setRoomMode: (mode: RoomMode) => void;
-  joinQueue: (mode?: RoomMode) => void;
-  skipStranger: () => void;
-  leaveQueue: () => void;
-  beginRoom: () => void;
-  sendRoomMessage: (text: string) => void;
-  endRoom: () => void;
+  joinQueue: (mode?: RoomMode | JoinArgs) => Promise<string | null>;
+  skipStranger: () => Promise<void>;
+  leaveQueue: () => Promise<void>;
+  beginRoom: () => Promise<boolean>;
+  sendRoomMessage: (text: string) => Promise<string | null>;
+  endRoom: () => Promise<void>;
   setPartnerAgrees: (agrees: boolean) => void;
-  vote: (choice: Vote) => void;
+  vote: (choice: Vote) => Promise<string | null>;
   decideAgain: () => void;
-  sendThreadMessage: (partnerId: string, text: string) => void;
-  blockPartner: (partnerId: string) => void;
+  sendThreadMessage: (partnerId: string, text: string) => Promise<void>;
+  blockPartner: (partnerId: string) => Promise<void>;
   reportAndLeave: (reason: string, note: string) => void;
   swipeAction: (partnerId: string, action: "like" | "super" | "pass", note?: string) => { matched: boolean };
-  resetNight: () => void;
-  deletePreview: () => void;
-  deleteMyAccount: () => Promise<void>;
+  resetNight: () => void; deletePreview: () => void; deleteMyAccount: () => Promise<void>;
 };
-
 const StoreContext = createContext<Store | null>(null);
-
-function isPreviewState(value: unknown): value is PreviewState {
-  if (!value || typeof value !== "object") return false;
-  const record = value as PreviewState;
-  return Boolean(
-    record.night &&
-      typeof record.night.phase === "string" &&
-      Array.isArray(record.matches) &&
-      record.wavelength,
-  );
-}
-
-function migrateLegacy(raw: string): PreviewState | null {
-  try {
-    const parsed = JSON.parse(raw) as {
-      profile?: Profile | null;
-      night?: Partial<Night>;
-      thread?: { messages?: ChatMessage[]; blocked?: boolean } | null;
-    };
-    if (!parsed || typeof parsed !== "object" || !parsed.night) return null;
-    const migratedMatches: MatchThread[] = parsed.thread
-      ? [
-          {
-            partnerId: "kabir-sethi",
-            matchedAt: Date.now(),
-            themeTitle: themedNights[0].title,
-            sharedSignals: ["Night walks", "Old film songs"],
-            messages: parsed.thread.messages ?? [],
-            blocked: Boolean(parsed.thread.blocked),
-          },
-        ]
-      : [];
-    return {
-      profile: parsed.profile ?? null,
-      wavelength: emptyWavelength(),
-      night: {
-        ...emptyNight(),
-        ...parsed.night,
-        partnerId: "kabir-sethi",
-        themeTitle: themedNights[0].title,
-      },
-      matches: migratedMatches,
-      history: [],
-      reports: [],
-      doorOverride: "auto",
-    };
-  } catch {
-    return null;
-  }
-}
+type ProfileRow = { email?: string | null; date_of_birth?: string | null; name?: string | null; gender?: Profile["gender"]; seeking?: Profile["seeking"]; age_min?: number | null; age_max?: number | null; intention?: Profile["intention"]; city?: string | null; interests?: string[] | null; bio?: string | null; photos?: unknown; wavelength?: WavelengthAnswers | null };
+const profileFromRow = (row: ProfileRow, emailFallback: string): Profile => ({ email: row.email ?? emailFallback ?? "", dateOfBirth: row.date_of_birth ?? "", name: row.name ?? "", gender: row.gender as Profile["gender"], seeking: (row.seeking ?? []) as Profile["seeking"], ageMin: row.age_min ?? 21, ageMax: row.age_max ?? 35, intention: row.intention as Profile["intention"], city: row.city ?? "", interests: row.interests ?? [], bio: row.bio ?? "", photos: Array.isArray(row.photos) ? row.photos.filter((p): p is string => typeof p === "string") : [], wavelength: row.wavelength ?? emptyWavelength() });
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [state, setState] = useState<PreviewState>(emptyState);
-  const [partnerTyping, setPartnerTyping] = useState(false);
-  const replyTimerRef = useRef<number | null>(null);
+  const [partnerTyping] = useState(false);
+  const [sessionEmail, setSessionEmail] = useState<string | null>(null);
+  const [sessionUserId, setSessionUserId] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) {
-        const parsed: unknown = JSON.parse(raw);
-        if (isPreviewState(parsed)) {
-          setState(parsed);
-          setReady(true);
-          return;
-        }
-      }
-      const legacyRaw = localStorage.getItem(legacyStorageKey);
-      if (legacyRaw) {
-        const migrated = migrateLegacy(legacyRaw);
-        if (migrated) setState(migrated);
-      }
-    } catch {
-      setState(emptyState);
+  const refreshSession = useCallback(async () => {
+    const supabase = createSupabaseClient();
+    if (!supabase) { setAuthLoading(false); setReady(true); return; }
+    setAuthLoading(true);
+    const { data } = await supabase.auth.getSession();
+    const user = data.session?.user ?? null;
+    setSessionUserId(user?.id ?? null); setSessionEmail(user?.email ?? null);
+    if (user) {
+      const { data: row } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+      setState((c) => ({ ...c, profile: row ? profileFromRow(row as ProfileRow, user.email ?? "") : null }));
+    } else {
+      setState((c) => ({ ...c, profile: null, matches: [], night: emptyNight() }));
     }
-    setReady(true);
+    setAuthLoading(false); setReady(true);
   }, []);
+  useEffect(() => { void refreshSession(); }, [refreshSession]);
+  useEffect(() => { const supabase = createSupabaseClient(); if (!supabase) return; const { data: sub } = supabase.auth.onAuthStateChange(() => { void refreshSession(); }); return () => sub.subscription.unsubscribe(); }, [refreshSession]);
+  useEffect(() => { try { const raw = localStorage.getItem(storageKey); if (raw) { const p = JSON.parse(raw) as Partial<PreviewState>; setState((c) => ({ ...c, doorOverride: p.doorOverride === "open" ? "open" : "auto" })); } } catch {} }, []);
+  useEffect(() => { if (ready) localStorage.setItem(storageKey, JSON.stringify({ doorOverride: state.doorOverride })); }, [ready, state.doorOverride]);
 
   useEffect(() => {
-    const supabase = createSupabaseClient();
-    if (!supabase) return;
-    let active = true;
-    void supabase.auth.getUser().then(async ({ data }) => {
-      if (!active || !data.user) return;
-      const { data: row } = await supabase.from("profiles").select("*").eq("id", data.user.id).maybeSingle();
-      if (!active || !row) return;
-      const profile = row as unknown as {
-        email?: string; date_of_birth?: string; name: string; gender: Profile["gender"]; seeking: Profile["seeking"];
-        age_min: number; age_max: number; intention: Profile["intention"]; city: string; interests: string[]; bio: string; wavelength?: WavelengthAnswers;
-      };
-      setState((current) => ({
-        ...current,
-        profile: {
-          email: profile.email ?? data.user.email ?? "",
-          dateOfBirth: profile.date_of_birth ?? "",
-          name: profile.name,
-          gender: profile.gender,
-          seeking: profile.seeking,
-          ageMin: profile.age_min,
-          ageMax: profile.age_max,
-          intention: profile.intention,
-          city: profile.city,
-          interests: profile.interests,
-          bio: profile.bio,
-          photos: Array.isArray((profile as Record<string, unknown>).photos) ? (((profile as Record<string, unknown>).photos as string[])) : [],
-          wavelength: profile.wavelength ?? emptyWavelength(),
-        },
-      }));
-    });
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    if (!ready) return;
-    localStorage.setItem(storageKey, JSON.stringify(state));
-  }, [ready, state]);
-
-  useEffect(() => {
-    return () => {
-      if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    const roomId = state.night.roomId;
-    const supabase = createSupabaseClient();
-    if (!roomId || !supabase) return;
-    let myUserId: string | null = null;
-    void supabase.auth.getUser().then(({ data }) => {
-      myUserId = data.user?.id ?? null;
-    });
+    const roomId = state.night.roomId; const supabase = createSupabaseClient(); if (!roomId || !supabase || !sessionUserId) return;
     const channel = supabase.channel(`room:${roomId}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "room_messages", filter: `room_id=eq.${roomId}` }, (payload) => {
-      const message = payload.new as { id: string; sender_id: string | null; sender_kind: "user" | "persona"; body: string; created_at: string };
-      const from: "you" | "them" =
-        message.sender_kind === "persona"
-          ? "them"
-          : myUserId && message.sender_id === myUserId
-            ? "you"
-            : "them";
-      setState((current) => current.night.messages.some((item) => item.id === message.id) ? current : { ...current, night: { ...current.night, messages: [...current.night.messages, { id: message.id, from, text: message.body, at: Date.parse(message.created_at) }] } });
+      const m = payload.new as { id: string; sender_id: string | null; sender_kind: string; body: string; created_at: string };
+      const from: "you" | "them" = m.sender_kind === "user" && m.sender_id === sessionUserId ? "you" : "them";
+      setState((c) => c.night.roomId !== roomId || c.night.messages.some((x) => x.id === m.id) ? c : { ...c, night: { ...c.night, messages: [...c.night.messages, { id: m.id, from, text: m.body, at: Date.parse(m.created_at) }] } });
     }).subscribe();
     return () => { void supabase.removeChannel(channel); };
+  }, [state.night.roomId, sessionUserId]);
+
+  const saveProfile = useCallback(async (profile: Profile) => {
+    const supabase = createSupabaseClient(); if (!supabase || !sessionUserId) return "Sign in required.";
+    const { error } = await supabase.from("profiles").upsert({ id: sessionUserId, email: profile.email || sessionEmail, name: profile.name, date_of_birth: profile.dateOfBirth, gender: profile.gender, seeking: profile.seeking, age_min: profile.ageMin, age_max: profile.ageMax, intention: profile.intention, city: profile.city, interests: profile.interests, bio: profile.bio, photos: (profile.photos ?? []).filter((p) => p.startsWith("http")), wavelength: profile.wavelength ?? state.wavelength ?? emptyWavelength() });
+    if (error) return error.message; setState((c) => ({ ...c, profile })); return null;
+  }, [sessionUserId, sessionEmail, state.wavelength]);
+
+  const syncWavelength = useCallback((next: WavelengthAnswers) => { const supabase = createSupabaseClient(); if (!supabase || !sessionUserId) return; void supabase.from("profiles").update({ wavelength: next }).eq("id", sessionUserId); }, [sessionUserId]);
+  const setDeckAnswer = useCallback((cardId: string, option: string) => setState((c) => { const next = { ...c.wavelength, deck: { ...c.wavelength.deck, [cardId]: option } }; syncWavelength(next); return { ...c, wavelength: next, profile: c.profile ? { ...c.profile, wavelength: next } : null }; }), [syncWavelength]);
+  const setScenarioAnswer = useCallback((cardId: string, option: string) => setState((c) => { const next = { ...c.wavelength, scenarios: { ...c.wavelength.scenarios, [cardId]: option } }; syncWavelength(next); return { ...c, wavelength: next, profile: c.profile ? { ...c.profile, wavelength: next } : null }; }), [syncWavelength]);
+  const setDailyQuestion = useCallback((answer: string) => setState((c) => { const next = { ...c.wavelength, dailyQuestion: answer }; syncWavelength(next); return { ...c, wavelength: next, profile: c.profile ? { ...c.profile, wavelength: next } : null }; }), [syncWavelength]);
+  const setDoorOverride = useCallback((mode: "auto" | "open") => setState((c) => ({ ...c, doorOverride: mode })), []);
+  const setRoomMode = useCallback((mode: RoomMode) => setState((c) => ({ ...c, night: { ...c.night, mode } })), []);
+
+  const joinQueue = useCallback(async (arg?: RoomMode | JoinArgs) => {
+    const supabase = createSupabaseClient(); if (!supabase || !sessionUserId) return "Sign in required.";
+    const opts: JoinArgs = typeof arg === "string" ? { mode: arg } : (arg ?? {});
+    const nextMode = opts.mode ?? state.night.mode ?? "text";
+    const themeTitle = opts.themeTitle ?? themedNights[0].title;
+    setState((c) => ({ ...c, night: { ...emptyNight(nextMode), phase: "waiting", themeTitle } }));
+    let roomId: string | null = null;
+    let error: { message: string } | null = null;
+    if (opts.themeId) {
+      const r = await supabase.rpc("join_queue_themed", { p_theme: themeTitle, p_theme_id: opts.themeId });
+      roomId = (r.data as string | null) ?? null; error = r.error;
+      if (error) { // fallback for pre-migration DB
+        const r2 = await supabase.rpc("join_queue", { p_theme: themeTitle });
+        roomId = (r2.data as string | null) ?? null; error = r2.error;
+      }
+    } else {
+      const r = await supabase.rpc("join_queue", { p_theme: themeTitle });
+      roomId = (r.data as string | null) ?? null; error = r.error ? { message: r.error.message } : null;
+    }
+    if (error) { setState((c) => ({ ...c, night: { ...c.night, phase: "idle" } })); return error.message; }
+    if (roomId) setState((c) => c.night.phase === "waiting" ? { ...c, night: { ...c.night, roomId } } : c);
+    return null;
+  }, [sessionUserId, state.night.mode]);
+  const leaveQueue = useCallback(async () => { const supabase = createSupabaseClient(); if (supabase) await supabase.rpc("leave_queue"); setState((c) => ({ ...c, night: { ...c.night, phase: "idle", roomId: undefined } })); }, []);
+  const skipStranger = useCallback(async () => { const supabase = createSupabaseClient(); const mode = state.night.mode ?? "text"; const roomId = state.night.roomId; const themeTitle = state.night.themeTitle; if (supabase && roomId) await supabase.rpc("end_room", { p_room: roomId }); if (supabase) await supabase.rpc("leave_queue"); setState((c) => ({ ...c, night: { ...emptyNight(mode), phase: "idle" } })); await joinQueue({ mode, themeTitle }); }, [state.night.mode, state.night.roomId, state.night.themeTitle, joinQueue]);
+
+  const beginRoom = useCallback(async () => {
+    const supabase = createSupabaseClient(); if (!supabase || !sessionUserId) return false;
+    let roomId = state.night.roomId;
+    if (!roomId) { const { data: found } = await supabase.from("rooms").select("id").in("status", ["active","reveal"]).or(`user_a.eq.${sessionUserId},user_b.eq.${sessionUserId}`).order("started_at", { ascending: false }).limit(1).maybeSingle(); roomId = (found?.id as string|undefined) ?? undefined; }
+    if (!roomId) return false;
+    const { data: room } = await supabase.from("rooms").select("id,status,started_at,ends_at,persona_id,persona_agrees,theme_title,user_a,user_b").eq("id", roomId).maybeSingle();
+    if (!room) return false;
+    const { data: messages } = await supabase.from("room_messages").select("id,sender_id,sender_kind,body,created_at").eq("room_id", roomId).order("created_at", { ascending: true });
+    setState((c) => ({ ...c, night: { ...c.night, phase: room.status === "reveal" ? "reveal" : room.status === "closed" ? "closed" : "room", roomId, startedAt: Date.parse(room.started_at), themeTitle: room.theme_title ?? c.night.themeTitle, partnerAgrees: Boolean(room.persona_agrees), partnerId: room.persona_id || (room.user_a === sessionUserId ? room.user_b : room.user_a) || "pending", messages: ((messages ?? []) as Array<{id:string;sender_id:string|null;sender_kind:string;body:string;created_at:string}>).map((m) => ({ id: m.id, from: m.sender_kind === "user" && m.sender_id === sessionUserId ? "you" : "them", text: m.body, at: Date.parse(m.created_at) })) } }));
+    return true;
+  }, [sessionUserId, state.night.roomId]);
+
+  const sendRoomMessage = useCallback(async (text: string) => {
+    const trimmed = text.trim(); const roomId = state.night.roomId; const supabase = createSupabaseClient();
+    if (!trimmed) return null;
+    if (!roomId || !supabase) return "Not in a room.";
+    const { error } = await supabase.rpc("send_room_message", { p_room: roomId, p_body: trimmed });
+    return error?.message ?? null;
   }, [state.night.roomId]);
-
-  const activeMatchIdsKey = state.matches
-    .map((m) => m.matchId)
-    .filter((id): id is string => Boolean(id))
-    .join(",");
-
-  useEffect(() => {
-    const supabase = createSupabaseClient();
-    if (!supabase || !activeMatchIdsKey) return;
-    let myUserId: string | null = null;
-    void supabase.auth.getUser().then(({ data }) => {
-      myUserId = data.user?.id ?? null;
-    });
-    const matchIds = new Set(activeMatchIdsKey.split(","));
-    const channel = supabase
-      .channel(`matches:${activeMatchIdsKey}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "match_messages" },
-        (payload) => {
-          const msg = payload.new as {
-            id: string;
-            match_id: string;
-            sender_id: string | null;
-            sender_kind: "user" | "persona";
-            body: string;
-            created_at: string;
-          };
-          if (!matchIds.has(msg.match_id)) return;
-          const from: "you" | "them" =
-            msg.sender_kind === "persona"
-              ? "them"
-              : myUserId && msg.sender_id === myUserId
-                ? "you"
-                : "them";
-          setState((current) => ({
-            ...current,
-            matches: current.matches.map((thread) =>
-              thread.matchId === msg.match_id && !thread.messages.some((m) => m.id === msg.id)
-                ? {
-                    ...thread,
-                    messages: [
-                      ...thread.messages,
-                      { id: msg.id, from, text: msg.body, at: Date.parse(msg.created_at) },
-                    ],
-                  }
-                : thread
-            ),
-          }));
-        }
-      )
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [activeMatchIdsKey]);
-
-  const saveProfile = useCallback((profile: Profile) => {
-    setState((current) => ({ ...current, profile }));
-    const supabase = createSupabaseClient();
-    if (!supabase) return;
-    void supabase.auth.getUser().then(({ data }) => {
-      if (!data.user) return;
-      return supabase.from("profiles").upsert({
-        id: data.user.id,
-        email: profile.email || data.user.email,
-        name: profile.name,
-        date_of_birth: profile.dateOfBirth,
-        gender: profile.gender,
-        seeking: profile.seeking,
-        age_min: profile.ageMin,
-        age_max: profile.ageMax,
-        intention: profile.intention,
-        city: profile.city,
-        interests: profile.interests,
-        bio: profile.bio,
-        photos: (profile.photos ?? []).filter((p) => p.startsWith("http")),
-        wavelength: profile.wavelength ?? emptyWavelength(),
-      });
-    });
-  }, []);
-
-  const syncWavelength = useCallback((nextWavelength: WavelengthAnswers) => {
-    const supabase = createSupabaseClient();
-    if (!supabase) return;
-    void supabase.auth.getUser().then(({ data }) => {
-      if (!data.user) return;
-      return supabase
-        .from("profiles")
-        .update({ wavelength: nextWavelength })
-        .eq("id", data.user.id);
-    });
-  }, []);
-
-  const setDeckAnswer = useCallback((cardId: string, option: string) => {
-    setState((current) => {
-      const nextWavelength: WavelengthAnswers = {
-        ...current.wavelength,
-        deck: { ...current.wavelength.deck, [cardId]: option },
-      };
-      syncWavelength(nextWavelength);
-      return {
-        ...current,
-        wavelength: nextWavelength,
-        profile: current.profile ? { ...current.profile, wavelength: nextWavelength } : null,
-      };
-    });
-  }, [syncWavelength]);
-
-  const setScenarioAnswer = useCallback((cardId: string, option: string) => {
-    setState((current) => {
-      const nextWavelength: WavelengthAnswers = {
-        ...current.wavelength,
-        scenarios: { ...current.wavelength.scenarios, [cardId]: option },
-      };
-      syncWavelength(nextWavelength);
-      return {
-        ...current,
-        wavelength: nextWavelength,
-        profile: current.profile ? { ...current.profile, wavelength: nextWavelength } : null,
-      };
-    });
-  }, [syncWavelength]);
-
-  const setDailyQuestion = useCallback((answer: string) => {
-    setState((current) => {
-      const nextWavelength: WavelengthAnswers = {
-        ...current.wavelength,
-        dailyQuestion: answer,
-      };
-      syncWavelength(nextWavelength);
-      return {
-        ...current,
-        wavelength: nextWavelength,
-        profile: current.profile ? { ...current.profile, wavelength: nextWavelength } : null,
-      };
-    });
-  }, [syncWavelength]);
-
-  const setDoorOverride = useCallback((mode: "auto" | "open") => {
-    setState((current) => ({ ...current, doorOverride: mode }));
-  }, []);
-
-  const setRoomMode = useCallback((mode: RoomMode) => {
-    setState((current) => ({
-      ...current,
-      night: { ...current.night, mode },
-    }));
-  }, []);
-
-  const joinQueue = useCallback((mode?: RoomMode) => {
-    setState((current) => {
-      const existingIds = current.matches.map((m) => m.partnerId);
-      const chosen = pickPartner(current.profile, current.wavelength, existingIds);
-      const nextMode = mode ?? current.night.mode ?? "text";
-      return {
-        ...current,
-        night: {
-          ...emptyNight(chosen.id, current.night.partnerAgrees, nextMode),
-          phase: "waiting",
-        },
-      };
-    });
-    const supabase = createSupabaseClient();
-    if (!supabase) return;
-    void supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) return;
-      const { data: roomId, error } = await supabase.rpc("join_queue", { p_theme: themedNights[0].title });
-      if (error) return;
-      if (roomId) setState((current) => (current.night.phase === "waiting" ? { ...current, night: { ...current.night, roomId: roomId as string } } : current));
-    });
-  }, []);
-
-  const skipStranger = useCallback(() => {
-    setPartnerTyping(false);
-    let nextMode: RoomMode = "text";
-    setState((current) => {
-      const excludeIds = [current.night.partnerId, ...current.matches.map((m) => m.partnerId)];
-      const chosen = pickPartner(current.profile, current.wavelength, excludeIds);
-      nextMode = current.night.mode ?? "text";
-      return {
-        ...current,
-        night: {
-          ...emptyNight(chosen.id, current.night.partnerAgrees, nextMode),
-          phase: "waiting",
-        },
-      };
-    });
-    const supabase = createSupabaseClient();
-    if (!supabase) return;
-    void supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) return;
-      await supabase.rpc("leave_queue");
-      const { data: roomId } = await supabase.rpc("join_queue", { p_theme: themedNights[0].title });
-      if (roomId) setState((current) => (current.night.phase === "waiting" ? { ...current, night: { ...current.night, roomId: roomId as string, mode: nextMode } } : current));
-    });
-  }, []);
-
-  const leaveQueue = useCallback(() => {
-    setState((current) => ({ ...current, night: { ...current.night, phase: "idle" } }));
-    const supabase = createSupabaseClient();
-    if (supabase) void supabase.rpc("leave_queue");
-  }, []);
-
-  const beginRoom = useCallback(() => {
-    let existingRoomId: string | undefined;
-    setState((current) => {
-      if (current.night.phase !== "waiting") return current;
-      existingRoomId = current.night.roomId;
-      return current;
-    });
-    const supabase = createSupabaseClient();
-    if (!supabase) return;
-    void supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) return;
-      const { data: current } = await supabase.auth.getSession();
-      if (!current.session) return;
-      let roomId = existingRoomId;
-      if (!roomId) {
-        const { data: found } = await supabase.from("rooms").select("id").in("status", ["active", "reveal"]).or(`user_a.eq.${data.user.id},user_b.eq.${data.user.id}`).order("started_at", { ascending: false }).limit(1).maybeSingle();
-        roomId = (found?.id as string | undefined) ?? undefined;
-        if (roomId) setState((s) => (s.night.phase === "waiting" && !s.night.roomId ? { ...s, night: { ...s.night, roomId } } : s));
-      }
-      if (!roomId) return;
-      const { data: room } = await supabase.from("rooms").select("id,status,started_at,ends_at,persona_id,persona_agrees,theme_title").eq("id", roomId).maybeSingle();
-      if (!room) return;
-      const { data: messages } = await supabase.from("room_messages").select("id,sender_id,sender_kind,body,created_at").eq("room_id", roomId).order("created_at", { ascending: true });
-      setState((snapshot) => (snapshot.night.phase !== "waiting" && snapshot.night.roomId !== roomId ? snapshot : { ...snapshot, night: { ...snapshot.night, phase: room.status === "reveal" ? "reveal" : "room", roomId, startedAt: Date.parse(room.started_at), themeTitle: room.theme_title, partnerAgrees: room.persona_agrees, messages: (messages ?? []).map((message) => ({ id: message.id, from: message.sender_kind === "user" && message.sender_id === data.user!.id ? "you" : "them", text: message.body, at: Date.parse(message.created_at) })) } }));
-    });
-  }, []);
-
-  const triggerPartnerReply = useCallback(
-    async (partnerId: string, message: string, repliesSent: number, mode: "room" | "thread") => {
-      setPartnerTyping(true);
-      let replyText: string | null = null;
-      try {
-        const res = await fetch("/api/room/reply", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ partnerId, message, repliesSent, mode }),
-        });
-        if (res.ok) {
-          const data = (await res.json()) as { reply: string | null };
-          replyText = data.reply;
-        }
-      } catch {
-        const persona = getPartnerById(partnerId);
-        replyText = mode === "room" ? (persona.replies[repliesSent] ?? null) : null;
-      }
-
-      if (!replyText) {
-        setPartnerTyping(false);
-        return;
-      }
-
-      if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
-      replyTimerRef.current = window.setTimeout(() => {
-        setPartnerTyping(false);
-        const replyMessage: ChatMessage = {
-          id: `${mode === "thread" ? "thread-" : ""}them-${Date.now()}`,
-          from: "them",
-          text: replyText!,
-          at: Date.now(),
-        };
-        setState((current) => {
-          if (mode === "room") {
-            if (current.night.phase !== "room" || current.night.ended) return current;
-            return {
-              ...current,
-              night: {
-                ...current.night,
-                repliesSent: current.night.repliesSent + 1,
-                messages: [...current.night.messages, replyMessage],
-              },
-            };
-          }
-          return {
-            ...current,
-            matches: current.matches.map((m) =>
-              m.partnerId === partnerId && !m.blocked
-                ? { ...m, messages: [...m.messages, replyMessage] }
-                : m,
-            ),
-          };
-        });
-      }, 950);
-    },
-    [],
-  );
-
-  const sendRoomMessage = useCallback(
-    (text: string) => {
-      const trimmed = text.trim();
-      if (!trimmed) return;
-      const yours: ChatMessage = {
-        id: `you-${Date.now()}`,
-        from: "you",
-        text: trimmed,
-        at: Date.now(),
-      };
-      let snapshotPartnerId = "kabir-sethi";
-      let snapshotRepliesSent = 0;
-      let snapshotRoomId: string | undefined;
-      let shouldReply = false;
-
-      setState((current) => {
-        if (current.night.phase !== "room" || current.night.ended) return current;
-        snapshotPartnerId = current.night.partnerId;
-        snapshotRepliesSent = current.night.repliesSent;
-        snapshotRoomId = current.night.roomId;
-        shouldReply = true;
-        // Real room messages come back via realtime; avoid duplicate optimistic+DB copies.
-        if (current.night.roomId) return current;
-        return {
-          ...current,
-          night: {
-            ...current.night,
-            messages: [...current.night.messages, yours],
-          },
-        };
-      });
-
-      const supabase = createSupabaseClient();
-      if (snapshotRoomId && supabase) {
-        void supabase.rpc("send_room_message", { p_room: snapshotRoomId, p_body: trimmed });
-      } else if (shouldReply) {
-        void triggerPartnerReply(snapshotPartnerId, trimmed, snapshotRepliesSent, "room");
-      }
-    },
-    [triggerPartnerReply],
-  );
-
-  const endRoom = useCallback(() => {
-    setPartnerTyping(false);
-    let roomId: string | undefined;
-    setState((current) => {
-      if (current.night.phase !== "room") return current;
-      roomId = current.night.roomId;
-      return { ...current, night: { ...current.night, phase: "reveal", ended: true } };
-    });
-    const supabase = createSupabaseClient();
-    if (supabase && roomId) void supabase.rpc("end_room", { p_room: roomId });
-  }, []);
-
-  const setPartnerAgrees = useCallback((agrees: boolean) => {
-    let roomId: string | undefined;
-    setState((current) => {
-      roomId = current.night.roomId;
-      return { ...current, night: { ...current.night, partnerAgrees: agrees } };
-    });
-    const supabase = createSupabaseClient();
-    if (supabase && roomId) void supabase.rpc("set_persona_agrees", { p_room: roomId, p_agrees: agrees });
-  }, []);
-
-  const vote = useCallback((choice: Vote) => {
-    let roomId: string | undefined;
-    let sharedSignals: string[] = [];
-    setState((current) => {
-      if (current.night.phase !== "reveal" || current.night.yourVote) return current;
-      roomId = current.night.roomId;
-      const persona = getPartnerById(current.night.partnerId);
-      sharedSignals = computeSharedSignals(current.profile, current.wavelength, persona);
-      // Real room: record vote locally as pending; server decides mutual outcome.
-      return { ...current, night: { ...current.night, yourVote: choice } };
-    });
-    const supabase = createSupabaseClient();
-    if (supabase && roomId) {
-      void supabase.rpc("cast_vote", { p_room: roomId, p_choice: choice, p_shared_signals: sharedSignals }).then(({ data }) => {
-        const result = typeof data === "string" ? data : null;
-        if (result === "matched") {
-          setState((current) => {
-            if (current.night.roomId !== roomId) return current;
-            const persona = getPartnerById(current.night.partnerId);
-            const match: MatchThread = { matchId: undefined, partnerId: persona.id, matchedAt: Date.now(), themeTitle: current.night.themeTitle, sharedSignals, messages: current.night.messages.map((m) => ({ ...m })), blocked: false };
-            return { ...current, night: { ...current.night, phase: "matched" }, matches: [match, ...current.matches.filter((m) => m.partnerId !== persona.id)] };
-          });
-        } else if (result === "closed") {
-          setState((current) => (current.night.roomId === roomId ? { ...current, night: { ...current.night, phase: "closed" } } : current));
-        }
-        // "pending" means waiting for the other person; keep reveal state.
-      });
+  const endRoom = useCallback(async () => { const roomId = state.night.roomId; setState((c) => c.night.phase !== "room" ? c : { ...c, night: { ...c.night, phase: "reveal", ended: true } }); const supabase = createSupabaseClient(); if (supabase && roomId) await supabase.rpc("end_room", { p_room: roomId }); }, [state.night.roomId]);
+  const setPartnerAgrees = useCallback((agrees: boolean) => { void agrees; /* server decides */ }, []);
+  const vote = useCallback(async (choice: Vote) => {
+    const roomId = state.night.roomId; const supabase = createSupabaseClient();
+    if (!roomId || !supabase || !sessionUserId) return "Not in a room.";
+    setState((c) => c.night.yourVote ? c : ({ ...c, night: { ...c.night, yourVote: choice } }));
+    const { data, error } = await supabase.rpc("cast_vote", { p_room: roomId, p_choice: choice, p_shared_signals: [] });
+    if (error) {
+      setState((c) => ({ ...c, night: { ...c.night, yourVote: null } }));
+      return error.message;
     }
-  }, []);
+    const result = typeof data === "string" ? data : null;
+    if (result === "matched") {
+      const { data: matchRow } = await supabase.from("matches").select("id,room_id,user_a,user_b,shared_signals,created_at").or(`user_a.eq.${sessionUserId},user_b.eq.${sessionUserId}`).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (matchRow) {
+        const partnerId = matchRow.user_a === sessionUserId ? matchRow.user_b : matchRow.user_a;
+        const { data: partner } = await supabase.rpc("get_match_partner", { p_match: matchRow.id });
+        const p = Array.isArray(partner) ? partner[0] : partner;
+        const mapped: MatchThread = { matchId: matchRow.id, partnerId, matchedAt: Date.parse(matchRow.created_at), themeTitle: state.night.themeTitle, sharedSignals: Array.isArray(matchRow.shared_signals) ? matchRow.shared_signals : [], messages: state.night.messages.map((m) => ({ ...m })), blocked: false, partnerProfile: p ? { id: p.id, name: p.name, bio: p.bio, city: p.city, intention: p.intention, interests: p.interests ?? [], photos: p.photos ?? [] } : undefined };
+        setState((c) => ({ ...c, night: { ...c.night, phase: "matched" }, matches: [mapped, ...c.matches.filter((m) => m.matchId !== mapped.matchId)] }));
+      } else setState((c) => ({ ...c, night: { ...c.night, phase: "matched" } }));
+    } else if (result === "closed") setState((c) => ({ ...c, night: { ...c.night, phase: "closed" } }));
+    return null;
+  }, [state.night.roomId, state.night.messages, state.night.themeTitle, sessionUserId]);
+  const decideAgain = useCallback(() => { setState((c) => ({ ...c, night: { ...c.night, phase: "reveal", yourVote: null } })); }, []);
+  const sendThreadMessage = useCallback(async (partnerId: string, text: string) => { const trimmed = text.trim(); const target = state.matches.find((m) => m.partnerId === partnerId || m.matchId === partnerId); const matchId = target?.matchId; const supabase = createSupabaseClient(); if (!trimmed || !matchId || !supabase) return; await supabase.rpc("send_match_message", { p_match: matchId, p_body: trimmed }); }, [state.matches]);
+  const blockPartner = useCallback(async (partnerId: string) => { const target = state.matches.find((m) => m.partnerId === partnerId || m.matchId === partnerId); const matchId = target?.matchId; setState((c) => ({ ...c, matches: c.matches.map((m) => (m.partnerId === partnerId || m.matchId === partnerId) ? { ...m, blocked: true } : m) })); const supabase = createSupabaseClient(); if (supabase && matchId) await supabase.rpc("block_match", { p_match: matchId }); }, [state.matches]);
+  const reportAndLeave = useCallback((reason: string, note: string) => { setState((c) => ({ ...c, night: { ...c.night, phase: "closed", ended: true, reported: true, yourVote: null }, reports: [{ id: `rep-${Date.now()}`, at: Date.now(), reason, note: note.trim(), phase: c.night.phase }, ...c.reports] })); }, []);
+  const swipeAction = useCallback((_partnerId: string, _action: "like" | "super" | "pass", note = "") => { void note; return { matched: false as const }; }, []);
+  const resetNight = useCallback(() => setState((c) => ({ ...c, night: emptyNight() })), []);
+  const deletePreview = useCallback(() => { setState((c) => ({ ...emptyState, doorOverride: c.doorOverride })); localStorage.removeItem(storageKey); }, []);
+  const deleteMyAccount = useCallback(async () => { const supabase = createSupabaseClient(); if (supabase) { await supabase.rpc("delete_my_account"); await supabase.auth.signOut(); } deletePreview(); }, [deletePreview]);
 
-  const decideAgain = useCallback(() => {
-    setState((current) => ({
-      ...current,
-      matches: current.matches.filter((m) => m.partnerId !== current.night.partnerId),
-      night: {
-        ...current.night,
-        phase: "reveal",
-        yourVote: null,
-        reported: false,
-      },
-    }));
-  }, []);
-
-  const sendThreadMessage = useCallback(
-    (partnerId: string, text: string) => {
-      const trimmed = text.trim();
-      if (!trimmed) return;
-      const message: ChatMessage = {
-        id: `thread-you-${Date.now()}`,
-        from: "you",
-        text: trimmed,
-        at: Date.now(),
-      };
-      let threadCount = 0;
-      let canReply = false;
-      let matchId: string | undefined;
-
-      setState((current) => {
-        const target = current.matches.find((m) => m.partnerId === partnerId);
-        if (!target || target.blocked) return current;
-        canReply = true;
-        matchId = target.matchId;
-        threadCount = target.messages.filter((m) => m.id.startsWith("thread-them-")).length;
-        return {
-          ...current,
-          matches: current.matches.map((m) =>
-            m.partnerId === partnerId ? { ...m, messages: [...m.messages, message] } : m,
-          ),
-        };
-      });
-
-      const supabase = createSupabaseClient();
-      if (canReply && matchId && supabase) {
-        void supabase.rpc("send_match_message", { p_match: matchId, p_body: trimmed });
-      } else if (canReply) {
-        void triggerPartnerReply(partnerId, trimmed, threadCount, "thread");
-      }
-    },
-    [triggerPartnerReply],
-  );
-
-  const blockPartner = useCallback((partnerId: string) => {
-    let matchId: string | undefined;
-    setState((current) => {
-      matchId = current.matches.find((match) => match.partnerId === partnerId)?.matchId;
-      return {
-        ...current,
-        matches: current.matches.map((m) =>
-          m.partnerId === partnerId ? { ...m, blocked: true } : m,
-        ),
-      };
-    });
-    const supabase = createSupabaseClient();
-    if (supabase && matchId) void supabase.rpc("block_match", { p_match: matchId });
-  }, []);
-
-  const reportAndLeave = useCallback((reason: string, note: string) => {
-    // Local-only state update. Live rooms are reported via /api/moderation to avoid duplicate RPC calls.
-    setPartnerTyping(false);
-    setState((current) => {
-      const report: ModerationReport = {
-        id: `rep-${Date.now()}`,
-        at: Date.now(),
-        reason,
-        note: note.trim(),
-        phase: current.night.phase,
-      };
-      const record: NightRecord = {
-        id: `night-${Date.now()}`,
-        dateLabel: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
-        themeTitle: current.night.themeTitle,
-        outcome: "reported",
-        messageCount: current.night.messages.length,
-      };
-      return {
-        ...current,
-        night: { ...current.night, phase: "closed", ended: true, reported: true, yourVote: null },
-        reports: [report, ...current.reports],
-        history: [record, ...current.history].slice(0, 12),
-      };
-    });
-  }, []);
-
-  const resetNight = useCallback(() => {
-    setPartnerTyping(false);
-    setState((current) => ({
-      ...current,
-      night: emptyNight(current.night.partnerId, current.night.partnerAgrees),
-    }));
-  }, []);
-
-  const deletePreview = useCallback(() => {
-    setPartnerTyping(false);
-    setState(emptyState);
-    localStorage.removeItem(storageKey);
-    localStorage.removeItem(legacyStorageKey);
-  }, []);
-
-  const swipeAction = useCallback(
-    (partnerId: string, action: "like" | "super" | "pass", note = ""): { matched: boolean } => {
-      const supabase = createSupabaseClient();
-      if (supabase) {
-        void supabase.rpc("record_swipe", {
-          p_target_id: partnerId,
-          p_action: action,
-          p_note: note.trim(),
-        });
-      }
-
-      if (action === "pass") {
-        return { matched: false };
-      }
-
-      const persona = getPartnerById(partnerId);
-      const willMatch = action === "super" || partnerId === "ananya-rao" || partnerId === "kabir-sethi";
-
-      if (willMatch) {
-        setState((current) => {
-          if (current.matches.some((m) => m.partnerId === partnerId)) {
-            return current;
-          }
-          const sharedSignals = computeSharedSignals(current.profile, current.wavelength, persona);
-          const introMsg: ChatMessage[] = note.trim()
-            ? [{ id: `thread-note-${Date.now()}`, from: "you", text: note.trim(), at: Date.now() }]
-            : [];
-          const nextMatch: MatchThread = {
-            partnerId,
-            matchedAt: Date.now(),
-            themeTitle: action === "super" ? "Super Spark Reveal" : "Wavelength Swipe Match",
-            sharedSignals,
-            messages: introMsg,
-            blocked: false,
-          };
-          return {
-            ...current,
-            matches: [nextMatch, ...current.matches],
-          };
-        });
-      }
-
-      return { matched: willMatch };
-    },
-    []
-  );
-
-  const deleteMyAccount = useCallback(async () => {
-    const supabase = createSupabaseClient();
-    if (supabase) {
-      await supabase.rpc("delete_my_account");
-      await supabase.auth.signOut();
-    }
-    deletePreview();
-  }, [deletePreview]);
-
-  const value = useMemo(
-    () => ({
-      ready,
-      state,
-      partnerTyping,
-      saveProfile,
-      setDeckAnswer,
-      setScenarioAnswer,
-      setDailyQuestion,
-      setDoorOverride,
-
-      setRoomMode,
-      joinQueue,
-      skipStranger,
-      leaveQueue,
-      beginRoom,
-      sendRoomMessage,
-      endRoom,
-      setPartnerAgrees,
-      vote,
-      decideAgain,
-      sendThreadMessage,
-      blockPartner,
-      reportAndLeave,
-      swipeAction,
-      resetNight,
-      deletePreview,
-      deleteMyAccount,
-    }),
-    [ready, state, partnerTyping, saveProfile, setDeckAnswer, setScenarioAnswer, setDailyQuestion, setDoorOverride, setRoomMode, joinQueue, skipStranger, leaveQueue, beginRoom, sendRoomMessage, endRoom, setPartnerAgrees, vote, decideAgain, sendThreadMessage, blockPartner, reportAndLeave, swipeAction, resetNight, deletePreview, deleteMyAccount],
-  );
-
+  const value = useMemo(() => ({ ready, state, partnerTyping, sessionEmail, sessionUserId, authLoading, refreshSession, saveProfile, setDeckAnswer, setScenarioAnswer, setDailyQuestion, setDoorOverride, setRoomMode, joinQueue, skipStranger, leaveQueue, beginRoom, sendRoomMessage, endRoom, setPartnerAgrees, vote, decideAgain, sendThreadMessage, blockPartner, reportAndLeave, swipeAction, resetNight, deletePreview, deleteMyAccount }), [ready, state, partnerTyping, sessionEmail, sessionUserId, authLoading, refreshSession, saveProfile, setDeckAnswer, setScenarioAnswer, setDailyQuestion, setDoorOverride, setRoomMode, joinQueue, skipStranger, leaveQueue, beginRoom, sendRoomMessage, endRoom, setPartnerAgrees, vote, decideAgain, sendThreadMessage, blockPartner, reportAndLeave, swipeAction, resetNight, deletePreview, deleteMyAccount]);
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
-
-export function useStore() {
-  const store = useContext(StoreContext);
-  if (!store) throw new Error("useStore must be used inside StoreProvider");
-  return store;
-}
-
-export function remainingMs(startedAt: number | null, ended: boolean, now: number) {
-  if (ended || startedAt === null) return ended ? 0 : roomMs;
-  return Math.max(0, roomMs - (now - startedAt));
-}
-
-
-
-
-
-
-
-
-
-
-
-
+export function useStore() { const store = useContext(StoreContext); if (!store) throw new Error("useStore must be used inside StoreProvider"); return store; }
+export function remainingMs(startedAt: number | null, ended: boolean, now: number) { if (ended || startedAt === null) return ended ? 0 : roomMs; return Math.max(0, roomMs - (now - startedAt)); }

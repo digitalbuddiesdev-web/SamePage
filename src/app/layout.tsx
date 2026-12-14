@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Inter } from "next/font/google";
-import { Shell } from "@/components/shell";
-import { StoreProvider } from "@/lib/store";
 import "./globals.css";
 
 const display = Cormorant_Garamond({
@@ -19,28 +17,19 @@ const body = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Same Page - anonymous conversations, any time",
-  description:
-    "Anonymous, conversation-first connection, open 24/7. Drop into instant chat now, or join the nightly 9:00 PM IST blind-date room: seven minutes, one stranger, a mutual reveal.",
+  title: "Same Page",
+  description: "Same Page",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#070910",
-  colorScheme: "dark",
-  viewportFit: "cover",
+  themeColor: "#f6f7f9",
+  colorScheme: "light dark",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${display.variable} ${body.variable}`}
-    >
-      <body className="app-background">
-        <StoreProvider>
-          <Shell>{children}</Shell>
-        </StoreProvider>
-      </body>
+    <html lang="en" className={`${display.variable} ${body.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }

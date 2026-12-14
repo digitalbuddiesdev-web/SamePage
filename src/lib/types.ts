@@ -78,6 +78,7 @@ export type MatchThread = {
   sharedSignals: string[];
   messages: ChatMessage[];
   blocked: boolean;
+  partnerProfile?: { id: string; name: string; bio?: string; city?: string; intention?: string; interests?: string[]; photos?: string[] };
 };
 
 export type NightRecord = {
@@ -106,4 +107,3 @@ export type PreviewState = {
   reports: ModerationReport[];
   doorOverride: "auto" | "open";
 };
-

@@ -55,7 +55,7 @@ Required variables:
 
 ### 3. Apply database schema
 
-Run the SQL migration in `supabase/migrations/20261208081500_same_page_schema.sql` against your Supabase project (via Supabase CLI `supabase db push` or the SQL Editor).
+Apply every migration in `supabase/migrations/` in filename order (Supabase CLI `supabase db push`, or run them in the SQL Editor). The later migrations add themed queues, group rooms and admin user management, so the schema is incomplete without them.
 
 ### 4. Start the development server
 
@@ -75,6 +75,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 | `npm run build` | Build production bundle |
 | `npm run start` | Start production server |
 | `npm run lint` | Run ESLint |
+| `npm test` | Run the unit tests (`node --test` via tsx) |
 
 ---
 
@@ -83,19 +84,25 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 ```text
 src/
 ├── app/
-│   ├── api/              # /api/clock, /api/moderation, /api/room/reply
-│   ├── auth/             # Magic-link sign-in & /auth/callback PKCE handler
-│   ├── onboarding/       # 4-step profile creation flow
-│   ├── waiting/          # 9:00 PM pairing queue
-│   ├── room/             # Live 7-minute anonymous text & veiled video room
-│   ├── reveal/           # Private mutual reveal vote
-│   ├── matches/          # Unlocked mutual matches & threads
-│   ├── wavelength/       # 8-step interactive Wavelength game
-│   ├── safety/           # Privacy commitments & guardrail tester
-│   ├── you/              # Profile editor & HoldToConfirmButton data reset
-│   └── admin/            # Moderation dashboard
-├── components/           # UI screens, Framer Motion controls & 3D art cards
-└── lib/                  # Supabase clients, store, types, clock & sample data
+│   ├── (website)/        # Public product routes and their layout (StoreProvider + Shell)
+│   │   ├── api/          # /api/clock, /api/moderation, /api/room/reply
+│   │   ├── auth/         # Magic-link sign-in & /auth/callback PKCE handler
+│   │   ├── onboarding/   # 4-step profile creation flow
+│   │   ├── waiting/      # 9:00 PM pairing queue
+│   │   ├── room/         # Live 7-minute anonymous text & veiled video room
+│   │   ├── reveal/       # Private mutual reveal vote
+│   │   ├── matches/      # Unlocked mutual matches & threads
+│   │   ├── groups/       # Moderated group rooms
+│   │   ├── wavelength/   # 8-step interactive Wavelength game
+│   │   ├── safety/       # Privacy commitments & guardrail tester
+│   │   └── you/          # Profile editor & HoldToConfirmButton data reset
+│   ├── (admin)/admin/    # Themed rooms, group rooms and user moderation panel
+│   ├── layout.tsx        # Root document shell
+│   └── globals.css       # Design system
+├── website/components/   # Public screens, Framer Motion controls & 3D art cards
+├── admin/                # Admin screens, table controls and admin.css
+├── middleware.ts         # Session guard + admin authorization
+└── lib/                  # Supabase clients, store, types, clock, tests & sample data
 supabase/
 └── migrations/           # Schema, RLS policies, Realtime & RPC functions
 ```
