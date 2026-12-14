@@ -53,7 +53,7 @@ function isCurrent(pathname: string, href: string) {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { ready, state } = useStore();
+  const { ready, state, sessionEmail } = useStore();
   const eventMode = pathname === "/waiting" || pathname === "/room" || pathname === "/reveal";
   const standaloneMode = pathname === "/instant";
   const adminMode = pathname === "/admin";
@@ -148,9 +148,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 9v6h3l4 4V5L7 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>
               )}
             </button>
-            <Link href="/you" className="nav-profile-chip" aria-label="Open profile">
+            <Link
+              href={state.profile ? "/you" : sessionEmail ? "/onboarding" : "/auth"}
+              className="nav-profile-chip"
+              aria-label={state.profile ? "Open profile" : sessionEmail ? "Finish profile" : "Sign in"}
+            >
               <span className="nav-profile-dot" aria-hidden="true" />
-              <span>{state.profile ? "Profile" : "Guest"}</span>
+              <span>
+                {state.profile
+                  ? state.profile.name.trim().split(/\s+/)[0] || "Profile"
+                  : sessionEmail
+                    ? "Build profile"
+                    : "Sign in"}
+              </span>
             </Link>
             <Link href={phase === "idle" ? "/wavelength" : mysteryHref} className="topbar-cta" data-live={eventLive ? "true" : undefined}>
               <span className="topbar-cta-dot" aria-hidden="true" />
