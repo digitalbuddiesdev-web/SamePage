@@ -144,12 +144,12 @@ export function TonightScreen() {
               </label>
             </aside>
 
-            <div className="portal-zone-dock">
+            <div className="portal-zone-dock portal-dock-clean">
               {phase === "idle" ? (
                 <>
-                  <span className="meta portal-dock-label">Choose a room</span>
                   {themes.length > 0 ? (
-                    themes.length > 3 ? (
+                    <div className="hero-dock-group">
+                      <span className="hero-dock-label">ROOM</span>
                       <div className="hero-room-select" ref={menuRef}>
                         <button
                           type="button"
@@ -167,7 +167,7 @@ export function TonightScreen() {
                                 selectedTheme?.icon || "◐"
                               )}
                             </span>
-                            <span className="hero-room-name">{selectedTheme?.name ?? "Select a room"}</span>
+                            <span className="hero-room-name">{selectedTheme?.name ?? "Choose a room"}</span>
                           </span>
                           <span className="hero-room-caret" aria-hidden="true">{roomMenuOpen ? "▴" : "▾"}</span>
                         </button>
@@ -199,40 +199,17 @@ export function TonightScreen() {
                           </div>
                         ) : null}
                       </div>
-                    ) : (
-                      <div className="theme-pick-row hero-theme-compact-row" role="radiogroup" aria-label="Choose a room">
-                        {themes.map((t) => {
-                          const active = (selectedTheme?.id ?? "") === t.id;
-                          return (
-                            <button
-                              key={t.id}
-                              type="button"
-                              role="radio"
-                              aria-checked={active}
-                              className={`theme-pick theme-pick-compact ${active ? "is-active" : ""}`}
-                              style={{ ["--t-accent" as string]: t.accent_color || "#e7b56f", ["--t-soft" as string]: t.accent_soft || "#8fd3d8" }}
-                              onClick={() => setThemeId(t.id)}
-                            >
-                              <span className="hero-room-icon-box" style={{ color: t.accent_color || "#ff7fc4" }}>
-                                {t.icon_url ? (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={t.icon_url} alt="" className="theme-pick-img" />
-                                ) : (
-                                  t.icon || "◐"
-                                )}
-                              </span>
-                              <span className="theme-pick-name">{t.name}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )
+                    </div>
                   ) : null}
-                  {joinError ? <p className="field-error" role="alert">{joinError}</p> : null}
-                  <div className="portal-segment" role="group" aria-label="Choose room mode">
-                    <button type="button" className="portal-segment-btn" aria-pressed={selectedMode === "text"} onClick={() => setSelectedMode("text")}>Anonymous text</button>
-                    <button type="button" className="portal-segment-btn" aria-pressed={selectedMode === "video"} onClick={() => setSelectedMode("video")}>Veiled video</button>
+
+                  <div className="hero-dock-group">
+                    <span className="hero-dock-label">MODE</span>
+                    <div className="portal-segment hero-mode-seg" role="group" aria-label="Choose room mode">
+                      <button type="button" className="portal-segment-btn" aria-pressed={selectedMode === "text"} onClick={() => setSelectedMode("text")}>Text</button>
+                      <button type="button" className="portal-segment-btn" aria-pressed={selectedMode === "video"} onClick={() => setSelectedMode("video")}>Veiled video</button>
+                    </div>
                   </div>
+                  {joinError ? <p className="field-error" role="alert">{joinError}</p> : null}
                 </>
               ) : null}
 
@@ -240,7 +217,7 @@ export function TonightScreen() {
                 {phase === "idle" ? (
                   <>
                     <button className="btn portal-cta" type="button" onClick={enter}><span>{profile ? (selectedMode === "video" ? "Enter veiled video" : "Enter text room") : "Build your profile"}</span><span className="btn-arrow"><ArrowIcon /></span></button>
-                    <Link className="btn-ghost portal-cta-secondary" href="/instant">Instant chat (no login)</Link>
+                    <Link className="hero-instant-link" href="/instant">Or try Instant chat (no login) &rarr;</Link>
                   </>
                 ) : null}
                 {phase === "waiting" ? <Link className="btn portal-cta" href="/waiting"><span>Return to queue</span><span className="btn-arrow"><ArrowIcon /></span></Link> : null}
