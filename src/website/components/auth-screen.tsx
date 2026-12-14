@@ -149,13 +149,13 @@ export function AuthScreen() {
           ) : (
             <>
               <div className="portal-segment" role="tablist" aria-label="Authentication method" style={{ marginBottom: 14 }}>
-                <button type="button" role="tab" aria-selected={mode === "signin"} className="portal-segment-btn" aria-pressed={mode === "signin"} onClick={() => { setMode("signin"); setStatus("idle"); setMessage(null); }}>
+                <button type="button" role="tab" aria-selected={mode === "signin"} className="portal-segment-btn" onClick={() => { setMode("signin"); setStatus("idle"); setMessage(null); }}>
                   Sign in
                 </button>
-                <button type="button" role="tab" aria-selected={mode === "signup"} className="portal-segment-btn" aria-pressed={mode === "signup"} onClick={() => { setMode("signup"); setStatus("idle"); setMessage(null); }}>
+                <button type="button" role="tab" aria-selected={mode === "signup"} className="portal-segment-btn" onClick={() => { setMode("signup"); setStatus("idle"); setMessage(null); }}>
                   Create account
                 </button>
-                <button type="button" role="tab" aria-selected={mode === "magic"} className="portal-segment-btn" aria-pressed={mode === "magic"} onClick={() => { setMode("magic"); setStatus("idle"); setMessage(null); }}>
+                <button type="button" role="tab" aria-selected={mode === "magic"} className="portal-segment-btn" onClick={() => { setMode("magic"); setStatus("idle"); setMessage(null); }}>
                   Magic link
                 </button>
               </div>
