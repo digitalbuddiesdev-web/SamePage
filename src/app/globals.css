@@ -12171,3 +12171,103 @@ input:focus,textarea:focus,select:focus{outline:2px solid rgba(231,181,111,.35);
     align-items: flex-start;
   }
 }
+
+/* ---------------------------------------------------------
+   Site-Wide Smoothness, Tactile Motion & Button Polish
+   --------------------------------------------------------- */
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn,
+.btn-ghost,
+.btn-accent,
+.chip,
+.sf-card,
+.tr-prompt-btn,
+.tr-switch-card,
+.rs-card,
+.ws-option-card,
+.instant-mode-card {
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms ease;
+}
+
+.btn:hover:not(:disabled),
+.btn-accent:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -12px rgba(114, 127, 255, 0.52);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.btn:active:not(:disabled),
+.btn-ghost:active:not(:disabled),
+.btn-accent:active:not(:disabled),
+.chip:active:not(:disabled),
+.ws-option-card:active,
+.instant-mode-card:active,
+.rs-card:active {
+  transform: scale(0.975);
+}
+
+.sf-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(123, 230, 216, 0.32);
+  box-shadow: 0 18px 40px -24px rgba(114, 127, 255, 0.35);
+}
+
+/* Primary button subtle light sheen on hover */
+.btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.24) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.btn:hover::after {
+  transform: translateX(120%);
+}
+
+/* Clean keyboard focus ring */
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid rgba(114, 127, 255, 0.72);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .btn::after {
+    display: none;
+  }
+  .btn,
+  .btn-ghost,
+  .btn-accent,
+  .chip,
+  .sf-card,
+  .tr-prompt-btn,
+  .tr-switch-card,
+  .rs-card,
+  .ws-option-card,
+  .instant-mode-card {
+    transition: none !important;
+  }
+}

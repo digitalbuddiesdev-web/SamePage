@@ -86,12 +86,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const desktopLinks = [
     { href: "/", label: "Home", active: pathname === "/" },
-    { href: "/instant", label: "Instant Chat", active: isCurrent(pathname, "/instant") },
+    { href: "/instant", label: "Instant", active: isCurrent(pathname, "/instant") },
     { href: "/discover", label: "Discover", active: isCurrent(pathname, "/discover") },
     { href: "/wavelength", label: "Wavelength", active: isCurrent(pathname, "/wavelength") },
     { href: "/matches", label: "Matches", active: isCurrent(pathname, "/matches") },
-    { href: "/safety", label: "Safety", active: isCurrent(pathname, "/safety") },
-    { href: "/you", label: "Profile", active: isCurrent(pathname, "/you") },
   ];
 
   return (
