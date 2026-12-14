@@ -1,12 +1,11 @@
 "use client";
 
+import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { MotionArtCard, RitualOrbitGraphic } from "@/website/components/art-showcase";
-import { PairingMarks } from "@/website/components/marks";
-import { OrbField } from "@/website/components/orb-field";
-import { StatusPill } from "@/website/components/status-pill";
+import { AnimatePresence, motion } from "framer-motion";
+import { RitualOrbitGraphic } from "@/website/components/art-showcase";
 import { prompts } from "@/lib/sample";
 import { playChime } from "@/lib/sound";
 import { useStore } from "@/lib/store";
@@ -46,57 +45,81 @@ export function WaitingScreen() {
 
   return (
     <motion.section
-      className="queue-experience"
+      className="wq-shell"
       aria-label="Waiting for tonight's pairing"
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
     >
-      <div className="queue-copy panel">
-        <StatusPill
-          label={pairFound ? "PAIR READY" : "9:00 PM BLIND DATE · QUEUE"}
-          tone={pairFound ? "rose" : "primary"}
-        />
-        <h1>
-          {pairFound ? "Someone is walking toward the same door." : "Finding someone who fits…"}
-        </h1>
-        <p className="lede">
-          {pairFound
-            ? "Connecting your anonymous room now. Seven minutes, zero names or photos."
-            : "Stay right here. We're matching you with one compatible person for the 9:00 PM blind-date room."}
-        </p>
-        <PairingMarks />
-        <p className="queue-status" aria-live="polite">
-          {pairFound
-            ? "Entering tonight's room…"
-            : `Matching by age, ${state.profile?.city ?? "city"}, intention, and wavelength…`}
-        </p>
+      <div className="wq-brand">
+        <Link href="/" className="wq-brand-link" aria-label="SamePage home">
+          <Image src="/brand/same-page-mark.svg" width={26} height={26} alt="" priority />
+          <span>SamePage</span>
+        </Link>
+      </div>
 
-        <div className="waiting-warmup-card">
-          <div className="waiting-warmup-head">
-            <span className="meta">WARM-UP ICEBREAKER</span>
-            <button
-              type="button"
-              className="feature-link"
-              onClick={() => setWarmupIdx((i) => (i + 1) % prompts.length)}
-            >
-              Shuffle →
-            </button>
+      <div className={`wq-card panel ${pairFound ? "is-ready" : ""}`}>
+        <div className="wq-visual" aria-hidden="true">
+          <span className="wq-halo wq-halo-1" />
+          <span className="wq-halo wq-halo-2" />
+          <div className="wq-orbit-wrap">
+            <RitualOrbitGraphic />
           </div>
-          <p className="quiet">&ldquo;{prompts[warmupIdx]}&rdquo;</p>
         </div>
 
-        <p className="queue-preview-note">
-          Names and photos remain locked until both participants independently choose Yes.
+        <span className={`wq-pill ${pairFound ? "is-ready" : ""}`} aria-live="polite">
+          <i aria-hidden="true" />
+          {pairFound ? "PAIR READY" : "IN QUEUE · 9:00 PM"}
+        </span>
+
+        <h1>
+          {pairFound ? "Your room is ready." : "Finding someone who fits…"}
+        </h1>
+
+        <p className="wq-sub">
+          {pairFound
+            ? "Connecting your anonymous room now. Seven minutes, zero names or photos."
+            : `Matching on ${state.profile?.city ?? "your city"}, intention, and wavelength.`}
         </p>
-        <div className="actions">
+
+        <div className="wq-warmup">
+          <div className="wq-warmup-head">
+            <span className="meta">WARM-UP PROMPT</span>
+            <button
+              type="button"
+              className="wq-shuffle-btn"
+              onClick={() => {
+                playChime("spark");
+                setWarmupIdx((i) => (i + 1) % prompts.length);
+              }}
+            >
+              Shuffle &#8635;
+            </button>
+          </div>
+          <div className="wq-warmup-stage">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.p
+                key={warmupIdx}
+                className="wq-warmup-text"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              >
+                &ldquo;{prompts[warmupIdx]}&rdquo;
+              </motion.p>
+            </AnimatePresence>
+          </div>
+        </div>
+
+        <div className="wq-actions">
           {pairFound ? (
-            <button className="btn" type="button" onClick={() => beginRoom()}>
+            <button className="btn wq-primary" type="button" onClick={() => beginRoom()}>
               Enter room now &rarr;
             </button>
           ) : null}
           <button
-            className="btn-ghost"
+            className="btn-ghost wq-leave"
             type="button"
             onClick={() => {
               leaveQueue();
@@ -106,18 +129,10 @@ export function WaitingScreen() {
             Leave queue
           </button>
         </div>
-      </div>
-      <div className="queue-art orb-stage" aria-hidden="true">
-        <OrbField mode={pairFound ? "pair" : "orbit"} />
-        <MotionArtCard
-          src="/art/human-room-duo.jpg"
-          alt="Two 3D stylized strangers separated by a frosted glass veil"
-          aspect="square"
-          floatMode="breathe"
-        />
-        <div className="queue-orbit-overlay">
-          <RitualOrbitGraphic />
-        </div>
+
+        <p className="wq-note">
+          Names and photos stay locked until both people independently say yes.
+        </p>
       </div>
     </motion.section>
   );
