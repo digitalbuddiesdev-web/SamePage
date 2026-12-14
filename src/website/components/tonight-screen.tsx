@@ -153,12 +153,15 @@ export function TonightScreen() {
                 {doorOpen ? (door.open ? "Live right now" : "Previewing 9 PM") : `${formatLead(door.untilNine)} left`}
               </span>
 
-              <div className="hero-clock-divider" aria-hidden="true" />
-
-              <label className="hero-clock-switch" htmlFor="sim-9pm-switch">
-                <span>{doorOverride === "open" ? "Live clock" : "Simulate 9 PM"}</span>
-                <AnimatedSwitch id="sim-9pm-switch" size="sm" checked={doorOverride === "open"} onCheckedChange={(checked) => setDoorOverride(checked ? "open" : "auto")} ariaLabel="Simulate 9 PM door open" onIcon="●" offIcon="○" />
-              </label>
+              {process.env.NODE_ENV !== "production" ? (
+                <>
+                  <div className="hero-clock-divider" aria-hidden="true" />
+                  <label className="hero-clock-switch" htmlFor="sim-9pm-switch">
+                    <span>{doorOverride === "open" ? "Live clock" : "Simulate 9 PM"}</span>
+                    <AnimatedSwitch id="sim-9pm-switch" size="sm" checked={doorOverride === "open"} onCheckedChange={(checked) => setDoorOverride(checked ? "open" : "auto")} ariaLabel="Simulate 9 PM door open" onIcon="●" offIcon="○" />
+                  </label>
+                </>
+              ) : null}
             </aside>
 
             <div className="portal-zone-dock portal-dock-clean">
