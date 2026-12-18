@@ -1,3 +1,5 @@
+import { createClient } from "@/lib/supabase/server";
+
 type Bucket = {
   count: number;
   resetAt: number;
@@ -30,7 +32,8 @@ export function getClientIp(request: Request): string {
   return request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
-export function checkRateLimit(
+// shortcut: per-process fallback when the shared RPC is unavailable (no Supabase config / migration yet).
+export function checkRateLimitLocal(
   key: string,
   limit: number,
   windowMs: number
@@ -53,4 +56,27 @@ export function checkRateLimit(
 
   existing.count += 1;
   return { allowed: true, retryAfterSec: 0 };
+}
+
+export async function checkRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  const supabase = await createClient();
+  if (supabase) {
+    const { data, error } = await supabase.rpc("consume_rate_limit", {
+      p_key: key,
+      p_limit: limit,
+      p_window_ms: windowMs,
+    });
+    if (!error && data && typeof data === "object") {
+      const result = data as { allowed?: unknown; retryAfterSec?: unknown };
+      return {
+        allowed: Boolean(result.allowed),
+        retryAfterSec: Number(result.retryAfterSec) || 0,
+      };
+    }
+  }
+  return checkRateLimitLocal(key, limit, windowMs);
 }

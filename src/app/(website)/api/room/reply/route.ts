@@ -3,12 +3,15 @@ import { z } from "zod";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { sanitizePlainText } from "@/lib/safety";
 import { getPartnerById, partner } from "@/lib/sample";
+import { createClient } from "@/lib/supabase/server";
 
 const bodySchema = z.object({
   partnerId: z.string().min(1).optional().default(partner.id),
   message: z.string().min(1).max(500),
   repliesSent: z.number().int().min(0).default(0),
   mode: z.enum(["room", "thread", "reflection"]).default("room"),
+  roomId: z.string().uuid().optional(),
+  matchId: z.string().uuid().optional(),
 });
 
 function pickReflectionReply(message: string): string {
@@ -67,20 +70,31 @@ function pickContextualReply(partnerId: string, message: string, repliesSent: nu
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request);
-    const rl = checkRateLimit(`reply:${ip}`, 40, 60_000);
+    const rl = await checkRateLimit(`reply:${ip}`, 40, 60_000);
     if (!rl.allowed) {
-      return NextResponse.json(
-        { error: "Too many requests. Please slow down." },
-        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
-      );
+      return NextResponse.json({ error: "Too many requests. Please slow down." }, { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } });
     }
+
+    const supabase = await createClient();
+    const { data: auth } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
+    const user = auth.user;
+    if (!supabase || !user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
     const json: unknown = await request.json();
     const parsed = bodySchema.safeParse(json);
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+    const { partnerId, message, repliesSent, mode, roomId, matchId } = parsed.data;
+
+    // shortcut: replies are canned preview data; ownership is checked when an id is sent,
+    // bot-preview calls omit it. Make ids mandatory if replies ever expose real user data.
+    if (mode === "room" && roomId) {
+      const { data: room } = await supabase.from("rooms").select("id").eq("id", roomId).or(`user_a.eq.${user.id},user_b.eq.${user.id}`).maybeSingle();
+      if (!room) return NextResponse.json({ error: "Room access denied." }, { status: 403 });
+    } else if (mode === "thread" && matchId) {
+      const { data: match } = await supabase.from("matches").select("id").eq("id", matchId).or(`user_a.eq.${user.id},user_b.eq.${user.id}`).maybeSingle();
+      if (!match) return NextResponse.json({ error: "Match access denied." }, { status: 403 });
     }
-    const { partnerId, message, repliesSent, mode } = parsed.data;
+
     const cleanMessage = sanitizePlainText(message, 600);
     const reply = pickContextualReply(partnerId, cleanMessage, repliesSent, mode);
     return NextResponse.json({ reply });

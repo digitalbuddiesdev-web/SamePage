@@ -63,8 +63,6 @@ export type Night = {
   startedAt: number | null;
   ended: boolean;
   yourVote: Vote | null;
-  /** Preview-only. Never rendered as "they said no". */
-  partnerAgrees: boolean;
   messages: ChatMessage[];
   repliesSent: number;
   reported: boolean;
@@ -81,15 +79,6 @@ export type MatchThread = {
   partnerProfile?: { id: string; name: string; bio?: string; city?: string; intention?: string; interests?: string[]; photos?: string[] };
 };
 
-export type NightRecord = {
-  id: string;
-  dateLabel: string;
-  themeTitle: string;
-  outcome: "matched" | "closed" | "reported";
-  partnerName?: string;
-  messageCount: number;
-};
-
 export type ModerationReport = {
   id: string;
   at: number;
@@ -103,7 +92,6 @@ export type PreviewState = {
   wavelength: WavelengthAnswers;
   night: Night;
   matches: MatchThread[];
-  history: NightRecord[];
   reports: ModerationReport[];
   doorOverride: "auto" | "open";
 };

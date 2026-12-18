@@ -15,30 +15,32 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
   const [reason, setReason] = useState<(typeof reportReasons)[number]>(reportReasons[0]);
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setSubmitting(true);
+    setSubmitError("");
     try {
-      await fetch("/api/moderation", {
+      const res = await fetch("/api/moderation", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          reason,
-          note,
-          phase: state.night.phase,
-          roomId: state.night.roomId,
-        }),
+        body: JSON.stringify({ reason, note, phase: state.night.phase, roomId: state.night.roomId }),
       });
+      const data = (await res.json().catch(() => ({}))) as { accepted?: boolean; error?: string };
+      if (!res.ok || !data.accepted) {
+        setSubmitError(data.error || "Report was not saved. Please try again.");
+        return;
+      }
+      dialogRef.current?.close();
+      reportAndLeave(reason, note);
+      onClose();
+      router.push("/reveal");
     } catch {
-      // Local preview still records the report if offline
+      setSubmitError("Report was not saved. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
-    dialogRef.current?.close();
-    // The API route already persists the report when there is a room; this closes it locally either way.
-    reportAndLeave(reason, note);
-    onClose();
-    router.push("/reveal");
   }
 
   return (
@@ -46,6 +48,7 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
       <form onSubmit={submit} className="stack">
         <h2 id="report-title">Report this room</h2>
         <p>The conversation ends immediately and no name is revealed. A moderator sees the reason.</p>
+        {submitError ? <p className="note error" role="alert">{submitError}</p> : null}
         <div className="field">
           <label htmlFor="reason">Reason</label>
           <SelectField

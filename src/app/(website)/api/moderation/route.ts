@@ -15,7 +15,7 @@ const reportSchema = z.object({
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request);
-    const rl = checkRateLimit(`mod:${ip}`, 12, 60_000);
+    const rl = await checkRateLimit(`mod:${ip}`, 12, 60_000);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: "Rate limit exceeded." },

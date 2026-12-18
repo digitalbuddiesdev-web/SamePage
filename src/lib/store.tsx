@@ -7,8 +7,8 @@ import { createClient as createSupabaseClient } from "./supabase/client";
 
 const storageKey = "same-page.ui.v1";
 const emptyWavelength = (): WavelengthAnswers => ({ deck: {}, scenarios: {}, dailyQuestion: "" });
-const emptyNight = (mode: RoomMode = "text"): Night => ({ phase: "idle", roomId: undefined, mode, partnerId: "pending", themeTitle: themedNights[0].title, startedAt: null, ended: false, yourVote: null, partnerAgrees: false, messages: [], repliesSent: 0, reported: false });
-const emptyState: PreviewState = { profile: null, wavelength: emptyWavelength(), night: emptyNight(), matches: [], history: [], reports: [], doorOverride: "auto" };
+const emptyNight = (mode: RoomMode = "text"): Night => ({ phase: "idle", roomId: undefined, mode, partnerId: "pending", themeTitle: themedNights[0].title, startedAt: null, ended: false, yourVote: null, messages: [], repliesSent: 0, reported: false });
+const emptyState: PreviewState = { profile: null, wavelength: emptyWavelength(), night: emptyNight(), matches: [], reports: [], doorOverride: "auto" };
 
 type JoinArgs = { mode?: RoomMode; themeId?: string | null; themeTitle?: string };
 type Store = {
@@ -26,14 +26,12 @@ type Store = {
   beginRoom: () => Promise<boolean>;
   sendRoomMessage: (text: string) => Promise<string | null>;
   endRoom: () => Promise<void>;
-  setPartnerAgrees: (agrees: boolean) => void;
   vote: (choice: Vote) => Promise<string | null>;
-  decideAgain: () => void;
   sendThreadMessage: (partnerId: string, text: string) => Promise<void>;
   blockPartner: (partnerId: string) => Promise<void>;
   reportAndLeave: (reason: string, note: string) => void;
-  swipeAction: (partnerId: string, action: "like" | "super" | "pass", note?: string) => { matched: boolean };
-  resetNight: () => void; deletePreview: () => void; deleteMyAccount: () => Promise<void>;
+  swipeAction: (partnerId: string, action: "like" | "super" | "pass", note?: string) => Promise<{ matched: boolean; error: string | null }>;
+  resetNight: () => void; deleteMyAccount: () => Promise<void>;
 };
 const StoreContext = createContext<Store | null>(null);
 type ProfileRow = { email?: string | null; date_of_birth?: string | null; name?: string | null; gender?: Profile["gender"]; seeking?: Profile["seeking"]; age_min?: number | null; age_max?: number | null; intention?: Profile["intention"]; city?: string | null; interests?: string[] | null; bio?: string | null; photos?: unknown; wavelength?: WavelengthAnswers | null };
@@ -124,7 +122,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const { data: room } = await supabase.from("rooms").select("id,status,started_at,ends_at,persona_id,persona_agrees,theme_title,user_a,user_b").eq("id", roomId).maybeSingle();
     if (!room) return false;
     const { data: messages } = await supabase.from("room_messages").select("id,sender_id,sender_kind,body,created_at").eq("room_id", roomId).order("created_at", { ascending: true });
-    setState((c) => ({ ...c, night: { ...c.night, phase: room.status === "reveal" ? "reveal" : room.status === "closed" ? "closed" : "room", roomId, startedAt: Date.parse(room.started_at), themeTitle: room.theme_title ?? c.night.themeTitle, partnerAgrees: Boolean(room.persona_agrees), partnerId: room.persona_id || (room.user_a === sessionUserId ? room.user_b : room.user_a) || "pending", messages: ((messages ?? []) as Array<{id:string;sender_id:string|null;sender_kind:string;body:string;created_at:string}>).map((m) => ({ id: m.id, from: m.sender_kind === "user" && m.sender_id === sessionUserId ? "you" : "them", text: m.body, at: Date.parse(m.created_at) })) } }));
+    setState((c) => ({ ...c, night: { ...c.night, phase: room.status === "reveal" ? "reveal" : room.status === "closed" ? "closed" : "room", roomId, startedAt: Date.parse(room.started_at), themeTitle: room.theme_title ?? c.night.themeTitle, partnerId: room.persona_id || (room.user_a === sessionUserId ? room.user_b : room.user_a) || "pending", messages: ((messages ?? []) as Array<{id:string;sender_id:string|null;sender_kind:string;body:string;created_at:string}>).map((m) => ({ id: m.id, from: m.sender_kind === "user" && m.sender_id === sessionUserId ? "you" : "them", text: m.body, at: Date.parse(m.created_at) })) } }));
     return true;
   }, [sessionUserId, state.night.roomId]);
 
@@ -136,7 +134,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return error?.message ?? null;
   }, [state.night.roomId]);
   const endRoom = useCallback(async () => { const roomId = state.night.roomId; setState((c) => c.night.phase !== "room" ? c : { ...c, night: { ...c.night, phase: "reveal", ended: true } }); const supabase = createSupabaseClient(); if (supabase && roomId) await supabase.rpc("end_room", { p_room: roomId }); }, [state.night.roomId]);
-  const setPartnerAgrees = useCallback((agrees: boolean) => { void agrees; /* server decides */ }, []);
   const vote = useCallback(async (choice: Vote) => {
     const roomId = state.night.roomId; const supabase = createSupabaseClient();
     if (!roomId || !supabase || !sessionUserId) return "Not in a room.";
@@ -159,16 +156,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } else if (result === "closed") setState((c) => ({ ...c, night: { ...c.night, phase: "closed" } }));
     return null;
   }, [state.night.roomId, state.night.messages, state.night.themeTitle, sessionUserId]);
-  const decideAgain = useCallback(() => { setState((c) => ({ ...c, night: { ...c.night, phase: "reveal", yourVote: null } })); }, []);
   const sendThreadMessage = useCallback(async (partnerId: string, text: string) => { const trimmed = text.trim(); const target = state.matches.find((m) => m.partnerId === partnerId || m.matchId === partnerId); const matchId = target?.matchId; const supabase = createSupabaseClient(); if (!trimmed || !matchId || !supabase) return; await supabase.rpc("send_match_message", { p_match: matchId, p_body: trimmed }); }, [state.matches]);
   const blockPartner = useCallback(async (partnerId: string) => { const target = state.matches.find((m) => m.partnerId === partnerId || m.matchId === partnerId); const matchId = target?.matchId; setState((c) => ({ ...c, matches: c.matches.map((m) => (m.partnerId === partnerId || m.matchId === partnerId) ? { ...m, blocked: true } : m) })); const supabase = createSupabaseClient(); if (supabase && matchId) await supabase.rpc("block_match", { p_match: matchId }); }, [state.matches]);
   const reportAndLeave = useCallback((reason: string, note: string) => { setState((c) => ({ ...c, night: { ...c.night, phase: "closed", ended: true, reported: true, yourVote: null }, reports: [{ id: `rep-${Date.now()}`, at: Date.now(), reason, note: note.trim(), phase: c.night.phase }, ...c.reports] })); }, []);
-  const swipeAction = useCallback((_partnerId: string, _action: "like" | "super" | "pass", note = "") => { void note; return { matched: false as const }; }, []);
+  const swipeAction = useCallback(async (partnerId: string, action: "like" | "super" | "pass", note = "") => {
+    const supabase = createSupabaseClient();
+    if (!supabase || !sessionUserId) return { matched: false, error: "Sign in required." };
+    const { error } = await supabase.rpc("record_swipe", { p_target_id: partnerId, p_action: action, p_note: note.trim() });
+    return { matched: false, error: error?.message ?? null };
+  }, [sessionUserId]);
   const resetNight = useCallback(() => setState((c) => ({ ...c, night: emptyNight() })), []);
-  const deletePreview = useCallback(() => { setState((c) => ({ ...emptyState, doorOverride: c.doorOverride })); localStorage.removeItem(storageKey); }, []);
-  const deleteMyAccount = useCallback(async () => { const supabase = createSupabaseClient(); if (supabase) { await supabase.rpc("delete_my_account"); await supabase.auth.signOut(); } deletePreview(); }, [deletePreview]);
+  const deleteMyAccount = useCallback(async () => { const supabase = createSupabaseClient(); if (supabase) { await supabase.rpc("delete_my_account"); await supabase.auth.signOut(); } setState((c) => ({ ...emptyState, doorOverride: c.doorOverride })); localStorage.removeItem(storageKey); }, []);
 
-  const value = useMemo(() => ({ ready, state, partnerTyping, sessionEmail, sessionUserId, authLoading, refreshSession, saveProfile, setDeckAnswer, setScenarioAnswer, setDailyQuestion, setDoorOverride, setRoomMode, joinQueue, skipStranger, leaveQueue, beginRoom, sendRoomMessage, endRoom, setPartnerAgrees, vote, decideAgain, sendThreadMessage, blockPartner, reportAndLeave, swipeAction, resetNight, deletePreview, deleteMyAccount }), [ready, state, partnerTyping, sessionEmail, sessionUserId, authLoading, refreshSession, saveProfile, setDeckAnswer, setScenarioAnswer, setDailyQuestion, setDoorOverride, setRoomMode, joinQueue, skipStranger, leaveQueue, beginRoom, sendRoomMessage, endRoom, setPartnerAgrees, vote, decideAgain, sendThreadMessage, blockPartner, reportAndLeave, swipeAction, resetNight, deletePreview, deleteMyAccount]);
+  const value = useMemo(() => ({ ready, state, partnerTyping, sessionEmail, sessionUserId, authLoading, refreshSession, saveProfile, setDeckAnswer, setScenarioAnswer, setDailyQuestion, setDoorOverride, setRoomMode, joinQueue, skipStranger, leaveQueue, beginRoom, sendRoomMessage, endRoom, vote, sendThreadMessage, blockPartner, reportAndLeave, swipeAction, resetNight, deleteMyAccount }), [ready, state, partnerTyping, sessionEmail, sessionUserId, authLoading, refreshSession, saveProfile, setDeckAnswer, setScenarioAnswer, setDailyQuestion, setDoorOverride, setRoomMode, joinQueue, skipStranger, leaveQueue, beginRoom, sendRoomMessage, endRoom, vote, sendThreadMessage, blockPartner, reportAndLeave, swipeAction, resetNight, deleteMyAccount]);
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 export function useStore() { const store = useContext(StoreContext); if (!store) throw new Error("useStore must be used inside StoreProvider"); return store; }

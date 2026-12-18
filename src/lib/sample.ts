@@ -1,4 +1,4 @@
-import type { PartnerPersona, Profile, WavelengthAnswers } from "./types";
+import type { PartnerPersona } from "./types";
 
 export const cities = [
   "Bengaluru",
@@ -344,57 +344,3 @@ export function getPartnerById(id: string): PartnerPersona {
   return partners.find((item) => item.id === id) ?? partners[0];
 }
 
-export function computeSharedSignals(
-  profile: Profile | null,
-  wavelength: WavelengthAnswers,
-  candidate: PartnerPersona,
-): string[] {
-  const signals: string[] = [];
-  if (profile) {
-    if (profile.city === candidate.city) signals.push(`Both in ${candidate.city}`);
-    if (profile.intention === candidate.intention) signals.push(candidate.intention);
-    for (const interest of profile.interests) {
-      if (candidate.interests.includes(interest)) signals.push(interest);
-    }
-  }
-  for (const card of personalityDeck) {
-    if (wavelength.deck[card.id] && wavelength.deck[card.id] === candidate.deckAnswers[card.id]) {
-      signals.push(wavelength.deck[card.id]);
-    }
-  }
-  for (const card of scenarioPrompts) {
-    if (wavelength.scenarios[card.id] && wavelength.scenarios[card.id] === candidate.scenarioAnswers[card.id]) {
-      signals.push(wavelength.scenarios[card.id]);
-    }
-  }
-  return Array.from(new Set(signals)).slice(0, 5);
-}
-
-export function pickPartner(profile: Profile | null, wavelength: WavelengthAnswers, excludeIds: string[] = []): PartnerPersona {
-  const pool = partners.filter((p) => !excludeIds.includes(p.id));
-  const candidates = pool.length > 0 ? pool : partners;
-
-  if (!profile) return candidates[0];
-
-  const eligible = candidates.filter(
-    (c) =>
-      profile.seeking.includes(c.gender) &&
-      c.age >= profile.ageMin &&
-      c.age <= profile.ageMax
-  );
-  const rankedPool = eligible.length > 0 ? eligible : candidates;
-
-  const scored = rankedPool.map((candidate) => {
-    let score = 0;
-    if (profile.seeking.includes(candidate.gender)) score += 30;
-    if (candidate.age >= profile.ageMin && candidate.age <= profile.ageMax) score += 20;
-    if (profile.city === candidate.city) score += 15;
-    if (profile.intention === candidate.intention) score += 25;
-    else if (profile.intention === "Open to either" || candidate.intention === "Open to either") score += 16;
-    score += computeSharedSignals(profile, wavelength, candidate).length * 6;
-    return { candidate, score };
-  });
-
-  scored.sort((a, b) => b.score - a.score);
-  return scored[0]?.candidate ?? candidates[0];
-}

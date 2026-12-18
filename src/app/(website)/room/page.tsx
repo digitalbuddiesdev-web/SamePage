@@ -17,7 +17,8 @@ export default async function Page() {
         .maybeSingle();
       // The room UI only exists while the server says the room is live.
       if (!room) redirect("/waiting");
-      if (room.status !== "active") redirect("/reveal");
+      if (room.status === "reveal") redirect("/reveal");
+      if (room.status !== "active") redirect("/waiting");
     }
   }
   return <RoomScreen />;
