@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ScrollReveal } from "@/website/components/scroll-reveal";
 import { InteractiveFooter } from "@/website/components/interactive-footer";
 import { isSoundMuted, setSoundMuted } from "@/lib/sound";
@@ -53,6 +53,7 @@ function isCurrent(pathname: string, href: string) {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const prefersReducedMotion = useReducedMotion();
   const { ready, state, sessionEmail } = useStore();
   const eventMode = pathname === "/waiting" || pathname === "/room" || pathname === "/reveal";
   const standaloneMode = pathname === "/instant";
@@ -60,6 +61,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const matchCount = state.matches.filter((m) => !m.blocked).length;
   const phase = state.night.phase;
   const [muted, setMuted] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     setMuted(isSoundMuted());
@@ -67,6 +69,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
     window.addEventListener("same-page-sound-change", sync);
     return () => window.removeEventListener("same-page-sound-change", sync);
   }, []);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
 
   const mysteryHref =
     phase === "waiting" ? "/waiting" :
@@ -125,7 +140,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <motion.span
                     layoutId="nav-active-pill"
                     className="nav-active-glide"
-                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    transition={prefersReducedMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34 }}
                     aria-hidden="true"
                   />
                 ) : null}
@@ -178,8 +193,63 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <span className="topbar-cta-dot" aria-hidden="true" />
               <span>{eventLive ? "Live now" : "9 PM room"}</span>
             </Link>
+            <button
+              type="button"
+              className="nav-menu-btn"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-drawer"
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              onClick={() => setMobileMenuOpen((v) => !v)}
+            >
+              {mobileMenuOpen ? (
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+              )}
+            </button>
           </div>
         </header>
+        <AnimatePresence>
+          {mobileMenuOpen ? (
+            <motion.nav
+              id="mobile-nav-drawer"
+              className="mobile-nav-drawer"
+              aria-label="All pages"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+            >
+              <div className="mobile-nav-grid">
+                {desktopLinks.map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={link.active ? "page" : undefined}
+                    className={`mobile-nav-item ${link.active ? "is-active" : ""}`}
+                  >
+                    <span>{link.label}</span>
+                    {link.href === "/matches" && matchCount > 0 ? <span className="desktop-count">{matchCount}</span> : null}
+                  </Link>
+                ))}
+                <Link
+                  href={profileChipHref}
+                  aria-current={profileChipActive ? "page" : undefined}
+                  className={`mobile-nav-item ${profileChipActive ? "is-active" : ""}`}
+                >
+                  <span>{state.profile ? "Profile" : sessionEmail ? "Build profile" : "Sign in"}</span>
+                </Link>
+                <Link
+                  href="/safety"
+                  aria-current={isCurrent(pathname, "/safety") ? "page" : undefined}
+                  className={`mobile-nav-item ${isCurrent(pathname, "/safety") ? "is-active" : ""}`}
+                >
+                  <span>Safety</span>
+                </Link>
+              </div>
+            </motion.nav>
+          ) : null}
+        </AnimatePresence>
       </div>
       )}
 

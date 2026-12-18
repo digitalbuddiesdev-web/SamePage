@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -75,6 +75,13 @@ export function InstantChatScreen() {
   const [themClear, setThemClear] = useState(false);
   const [showBotOption, setShowBotOption] = useState(false);
   const [trustScore, setTrustScore] = useState(100);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [seenPartnerCount, setSeenPartnerCount] = useState(0);
+  const partnerMsgCount = useMemo(
+    () => messages.filter((m) => m.from === "them").length,
+    [messages]
+  );
+  const unreadCount = chatOpen ? 0 : Math.max(0, partnerMsgCount - seenPartnerCount);
 
   useEffect(() => {
     setTrustScore(getTrustScore());
@@ -88,7 +95,7 @@ export function InstantChatScreen() {
   useEffect(() => {
     if (!transcriptRef.current) return;
     transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight;
-  }, [messages.length, partnerTyping]);
+  }, [messages.length, partnerTyping, chatOpen]);
 
   const disconnectRoom = useCallback(() => {
     const supabase = createSupabaseClient();
@@ -665,13 +672,19 @@ export function InstantChatScreen() {
             key="room"
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            className={videoMode ? "omegle-split-layout" : "instant-room-wrap"}
+            className={
+              videoMode
+                ? chatOpen
+                  ? "omegle-split-layout"
+                  : "instant-video-duo-layout"
+                : "instant-room-wrap"
+            }
           >
             {videoMode && pair ? (
-              <div className="omegle-video-col">
+              <div className={chatOpen ? "omegle-video-col" : "instant-video-duo-col"}>
                 {pair.isBotFallback ? (
                   <VideoStage
-                    layout="omegle-stack"
+                    layout={chatOpen ? "omegle-stack" : "grid"}
                     mutualClear={isNormalVideo || (youClear && themClear)}
                     messageCount={messages.filter((m) => m.from !== "system").length}
                     roomId={null}
@@ -688,9 +701,51 @@ export function InstantChatScreen() {
                     unveiled={isNormalVideo || (youClear && themClear)}
                   />
                 )}
+
+                {!chatOpen ? (
+                  <div className="instant-video-dock-bar">
+                    <button
+                      type="button"
+                      className={`omegle-stop-btn instant-duo-stop ${confirmNext ? "is-confirm" : ""}`}
+                      onClick={handleNextStranger}
+                    >
+                      <span>{phase === "ended" ? "New stranger" : confirmNext ? "Confirm skip?" : "Next stranger"}</span>
+                    </button>
+                    {phase === "connected" ? (
+                      <button
+                        type="button"
+                        className={`chip ${youClear ? "chip-on" : ""}`}
+                        onClick={handleOfferClear}
+                        disabled={youClear}
+                      >
+                        {youClear && themClear
+                          ? "✦ Veil lifted"
+                          : youClear
+                            ? "Waiting…"
+                            : "✦ Peel veil"}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="instant-chat-fab"
+                      aria-label={unreadCount > 0 ? `Open chat (${unreadCount} unread)` : "Open chat"}
+                      onClick={() => {
+                        setChatOpen(true);
+                        setSeenPartnerCount(partnerMsgCount);
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z" />
+                      </svg>
+                      <span>Chat</span>
+                      {unreadCount > 0 ? <span className="instant-chat-badge">{unreadCount}</span> : null}
+                    </button>
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
+            {(!videoMode || chatOpen) ? (
             <div className="instant-chat-box omegle-chat-col panel">
               <div className="instant-chat-bar">
                 <div className="instant-peer-info">
@@ -741,6 +796,19 @@ export function InstantChatScreen() {
                     disabled={phase !== "connected"}
                     onSendMove={(move) => void sendTextDirect(move)}
                   />
+                  {videoMode ? (
+                    <button
+                      type="button"
+                      className="chip"
+                      aria-label="Minimize chat to side-by-side video"
+                      onClick={() => {
+                        setSeenPartnerCount(partnerMsgCount);
+                        setChatOpen(false);
+                      }}
+                    >
+                      ✕ Hide chat
+                    </button>
+                  ) : null}
                 </div>
               </div>
 
@@ -813,6 +881,7 @@ export function InstantChatScreen() {
                 </button>
               </form>
             </div>
+            ) : null}
           </motion.div>
         )}
       </AnimatePresence>
