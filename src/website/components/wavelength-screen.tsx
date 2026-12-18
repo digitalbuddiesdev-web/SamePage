@@ -182,22 +182,40 @@ export function WavelengthScreen() {
         </div>
 
         <div className="wave-header-right">
-          <div className="wave-mode-switch" role="group" aria-label="View mode">
+          <div className="wave-mode-switch auth-mode-switch" role="tablist" aria-label="View mode" style={{ marginBottom: 0 }}>
             <button
               type="button"
-              className="chip"
-              aria-pressed={viewMode === "game"}
+              role="tab"
+              aria-selected={viewMode === "game"}
+              className={`auth-mode-btn ${viewMode === "game" ? "is-active" : ""}`}
               onClick={() => setViewMode("game")}
             >
-              Step-by-step
+              {viewMode === "game" ? (
+                <motion.span
+                  layoutId="wave-mode-glide"
+                  className="auth-mode-glide"
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  aria-hidden="true"
+                />
+              ) : null}
+              <span>Step-by-step</span>
             </button>
             <button
               type="button"
-              className="chip"
-              aria-pressed={viewMode === "overview"}
+              role="tab"
+              aria-selected={viewMode === "overview"}
+              className={`auth-mode-btn ${viewMode === "overview" ? "is-active" : ""}`}
               onClick={() => setViewMode("overview")}
             >
-              View all ({answeredCount}/{steps.length})
+              {viewMode === "overview" ? (
+                <motion.span
+                  layoutId="wave-mode-glide"
+                  className="auth-mode-glide"
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  aria-hidden="true"
+                />
+              ) : null}
+              <span>View all ({answeredCount}/{steps.length})</span>
             </button>
           </div>
           <div className="page-art-thumb">

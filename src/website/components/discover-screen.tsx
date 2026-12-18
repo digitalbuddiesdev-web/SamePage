@@ -168,6 +168,7 @@ export function DiscoverScreen() {
   const [sparkNote, setSparkNote] = useState("");
   const [matchedCandidate, setMatchedCandidate] = useState<PartnerPersona | null>(null);
   const [particleBurst, setParticleBurst] = useState<"like" | "super" | null>(null);
+  const [actionError, setActionError] = useState("");
 
   const swipedIds = useMemo(() => new Set(history.map((h) => h.partnerId)), [history]);
 
@@ -192,9 +193,11 @@ export function DiscoverScreen() {
   const current = currentItem?.candidate ?? null;
 
   const triggerSwipe = useCallback(
-    (action: "like" | "super" | "pass") => {
+    async (action: "like" | "super" | "pass") => {
       if (!current) return;
-      const result = swipeAction(current.id, action, action === "super" ? sparkNote : "");
+      const result = await swipeAction(current.id, action, action === "super" ? sparkNote : "");
+      if (result.error) { setActionError(result.error); return; }
+      setActionError("");
       setHistory((prev) => [...prev, { partnerId: current.id, action }]);
       setSparkNote("");
       if (action === "like" || action === "super") {
@@ -215,6 +218,11 @@ export function DiscoverScreen() {
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && matchedCandidate) {
+        e.preventDefault();
+        setMatchedCandidate(null);
+        return;
+      }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
       if (e.key === "ArrowRight") {
@@ -226,11 +234,14 @@ export function DiscoverScreen() {
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         triggerSwipe("super");
+      } else if ((e.key === "r" || e.key === "R") && history.length > 0) {
+        e.preventDefault();
+        handleRewind();
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [triggerSwipe]);
+  }, [triggerSwipe, handleRewind, history.length, matchedCandidate]);
 
   return (
     <div className="discover-page">
@@ -241,6 +252,10 @@ export function DiscoverScreen() {
           <p className="lede">
             Drag left or right, tap photos to cycle all 4 frames, or send a Super Spark with a note. Photos stay veiled until you match.
           </p>
+          <p className="meta" style={{ marginTop: 8 }}>
+            Preview deck of sample profiles. Likes and passes are saved to your account; mutual matching is not enabled here yet.
+          </p>
+          {actionError ? <p className="note error" role="status">{actionError}</p> : null}
         </div>
 
         <div className="discover-toolbar">
@@ -307,6 +322,17 @@ export function DiscoverScreen() {
               onChange={(e) => setMaxAge(Number(e.target.value))}
             />
           </div>
+          {cityFilter || intentionFilter || maxAge < 45 ? (
+            <div style={{ display: "flex", alignItems: "flex-end" }}>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => { setCityFilter(""); setIntentionFilter(""); setMaxAge(45); }}
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -398,6 +424,9 @@ export function DiscoverScreen() {
                 {particleBurst === "like" ? <span className="swipe-burst is-like" aria-hidden="true" /> : null}
               </button>
             </div>
+            <p className="meta" style={{ textAlign: "center", margin: 0 }}>
+              Keys: &larr; Pass &middot; &uarr; Super Spark &middot; &rarr; Like &middot; R Rewind
+            </p>
           </>
         ) : null}
       </div>

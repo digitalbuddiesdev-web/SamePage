@@ -72,7 +72,9 @@ export function ThreadScreen({ id }: { id: string }) {
             <div>
               <h1>{person.name}</h1>
               <p className="meta">
-                {person.age} · {person.city} · {person.intention}
+                {person.age > 0
+                  ? `${person.age} · ${[person.city, person.intention].filter(Boolean).join(" · ")}`
+                  : [person.city, person.intention].filter(Boolean).join(" · ")}
               </p>
             </div>
           </div>
@@ -155,12 +157,12 @@ export function ThreadScreen({ id }: { id: string }) {
                     {meetSent ? <span className="meta">Invite sent ✓</span> : null}
                   </div>
                   <div className="propose-meet-controls">
-                    <select value={meetDay} onChange={(e) => setMeetDay(e.target.value)} aria-label="Meet day">
+                    <select value={meetDay} onChange={(e) => { setMeetDay(e.target.value); setMeetSent(false); }} aria-label="Meet day">
                       <option value="This Friday">This Friday</option>
                       <option value="This Saturday">This Saturday</option>
                       <option value="This Sunday">This Sunday</option>
                     </select>
-                    <select value={meetSpot} onChange={(e) => setMeetSpot(e.target.value)} aria-label="Meet vibe">
+                    <select value={meetSpot} onChange={(e) => { setMeetSpot(e.target.value); setMeetSent(false); }} aria-label="Meet vibe">
                       <option value="Filter coffee">Filter coffee</option>
                       <option value="Evening walk">Evening walk</option>
                       <option value="Quiet bookshop">Quiet bookshop</option>
@@ -171,7 +173,7 @@ export function ThreadScreen({ id }: { id: string }) {
                       onClick={() => {
                         sendThreadMessage(
                           id,
-                          `☕ Meet proposal: ${meetDay} for ${meetSpot.toLowerCase()} in ${person.city}?`
+                          `☕ Meet proposal: ${meetDay} for ${meetSpot.toLowerCase()}${person.city ? ` in ${person.city}` : ""}?`
                         );
                         playChime("spark");
                         setMeetSent(true);

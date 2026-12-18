@@ -20,6 +20,7 @@ export function MatchesScreen() {
           <p className="lede">Your conversations unlocked by a mutual yes.</p>
         </div>
         <div className="actions">
+          <Link className="btn-ghost" href="/discover">Discover</Link>
           <Link className="btn-ghost" href="/instant">Instant Chat</Link>
         </div>
       </div>

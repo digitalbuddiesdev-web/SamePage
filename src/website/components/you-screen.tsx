@@ -17,6 +17,7 @@ export function YouScreen() {
   const router = useRouter();
   const { state, saveProfile, deleteMyAccount } = useStore();
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [editing, setEditing] = useState(!state.profile);
   const [veilPreview, setVeilPreview] = useState(false);
   const [photoIdx, setPhotoIdx] = useState(0);
@@ -37,8 +38,9 @@ export function YouScreen() {
   const age = profile?.dateOfBirth ? ageFromIso(profile.dateOfBirth) : null;
 
   async function onSave(nextProfile: Profile) {
+    setSaveError(null);
     const err = await saveProfile(nextProfile);
-    if (err) { window.alert(err); return; }
+    if (err) { setSaveError(err); return; }
     setSaved(true);
     setEditing(false);
   }
@@ -92,6 +94,8 @@ export function YouScreen() {
           </div>
         ) : null}
       </div>
+
+      {saveError ? <p className="field-error" role="alert">{saveError}</p> : null}
 
       <AnimatePresence mode="wait" initial={false}>
         {editing || !profile ? (

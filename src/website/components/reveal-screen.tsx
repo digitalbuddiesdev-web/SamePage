@@ -75,7 +75,7 @@ export function RevealScreen() {
         });
         if (!active) return;
         if (result === "matched" || result === "closed") {
-          window.location.reload();
+          void vote(state.night.yourVote!);
         }
       }
     };
@@ -85,7 +85,7 @@ export function RevealScreen() {
       active = false;
       window.clearInterval(id);
     };
-  }, [state.night.roomId, state.night.phase, state.night.yourVote, sharedSignals]);
+  }, [state.night.roomId, state.night.phase, state.night.yourVote, sharedSignals, vote]);
 
   if (!allowed) return null;
 
@@ -123,7 +123,7 @@ export function RevealScreen() {
             <OrbField mode="reveal" />
 
             {/* Girl on left, Boy on right — lifted veil */}
-            <div className="reveal-visual reveal-characters-stage" data-outcome="mutual">
+            <div className="reveal-visual reveal-characters-stage" data-outcome="mutual"><div className="reveal-shutter-left" aria-hidden="true" /><div className="reveal-shutter-right" aria-hidden="true" />
               <div className="reveal-char-card reveal-char-match">
                 <Image
                   src="/art/character-female.jpg"

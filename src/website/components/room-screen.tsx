@@ -10,6 +10,7 @@ import { StatusPill } from "@/website/components/status-pill";
 import { Composer, Transcript } from "@/website/components/transcript";
 import { AnimatedSwitch } from "@/website/components/ui/animated-switch";
 import { VeilIndicator } from "@/website/components/veil-indicator";
+import { LiveKitVeiledStage } from "@/website/components/livekit-veiled-stage";
 import { VideoStage } from "@/website/components/video-stage";
 import { detectContactDetail } from "@/lib/safety";
 import { prompts, roomMs } from "@/lib/sample";
@@ -18,7 +19,7 @@ import { formatClock } from "@/lib/time";
 
 export function RoomScreen() {
   const router = useRouter();
-  const { state, partnerTyping, sendRoomMessage, endRoom, setRoomMode, skipStranger, beginRoom } = useStore();
+  const { state, sessionUserId, partnerTyping, sendRoomMessage, endRoom, setRoomMode, skipStranger, beginRoom } = useStore();
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [reportOpen, setReportOpen] = useState(false);
@@ -29,7 +30,7 @@ export function RoomScreen() {
   const inRoom = hasProfile && night.phase === "room";
   const roomMode = night.mode ?? "text";
 
-  const sharedTopics: string[] = [];
+  const sharedTopics = (state.profile?.interests ?? []).slice(0, 3);
 
   useEffect(() => {
     if (!hasProfile) {
@@ -134,13 +135,23 @@ export function RoomScreen() {
       {roomMode === "video" ? (
         <div className="omegle-split-layout">
           <div className="omegle-video-col">
-            <VideoStage
-              layout="omegle-stack"
-              messageCount={night.messages.length}
-              roomId={state.night.roomId}
-              strangerAlias="Stranger"
-              typing={partnerTyping}
-            />
+            {state.night.roomId ? (
+              <LiveKitVeiledStage
+                roomName={`sp-room-${state.night.roomId}`}
+                identity={sessionUserId || "room-guest"}
+                displayName="You"
+                partnerAlias="Stranger"
+                blurPx={Math.max(4, 18 - night.messages.length * 2)}
+              />
+            ) : (
+              <VideoStage
+                layout="omegle-stack"
+                messageCount={night.messages.length}
+                roomId={null}
+                strangerAlias="Stranger"
+                typing={partnerTyping}
+              />
+            )}
           </div>
 
           <div className="panel room-chat-panel omegle-chat-col">
