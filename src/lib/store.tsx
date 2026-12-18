@@ -77,9 +77,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const saveProfile = useCallback(async (profile: Profile) => {
     const supabase = createSupabaseClient(); if (!supabase || !sessionUserId) return "Sign in required.";
-    const { error } = await supabase.from("profiles").upsert({ id: sessionUserId, email: profile.email || sessionEmail, name: profile.name, date_of_birth: profile.dateOfBirth, gender: profile.gender, seeking: profile.seeking, age_min: profile.ageMin, age_max: profile.ageMax, intention: profile.intention, city: profile.city, interests: profile.interests, bio: profile.bio, photos: (profile.photos ?? []).filter((p) => p.startsWith("http")), wavelength: profile.wavelength ?? state.wavelength ?? emptyWavelength() });
+    const fields = { email: profile.email || sessionEmail, name: profile.name, date_of_birth: profile.dateOfBirth, gender: profile.gender, seeking: profile.seeking, age_min: profile.ageMin, age_max: profile.ageMax, intention: profile.intention, city: profile.city, interests: profile.interests, bio: profile.bio, photos: (profile.photos ?? []).filter((p) => p.startsWith("http")), wavelength: profile.wavelength ?? state.wavelength ?? emptyWavelength() };
+    let error: { code?: string; message: string } | null = null;
+    if (state.profile) {
+      ({ error } = await supabase.from("profiles").update(fields).eq("id", sessionUserId));
+    } else {
+      ({ error } = await supabase.from("profiles").insert({ id: sessionUserId, ...fields }));
+      if (error?.code === "23505") {
+        ({ error } = await supabase.from("profiles").update(fields).eq("id", sessionUserId));
+      }
+    }
     if (error) return error.message; setState((c) => ({ ...c, profile })); return null;
-  }, [sessionUserId, sessionEmail, state.wavelength]);
+  }, [sessionUserId, sessionEmail, state.profile, state.wavelength]);
 
   const syncWavelength = useCallback((next: WavelengthAnswers) => { const supabase = createSupabaseClient(); if (!supabase || !sessionUserId) return; void supabase.from("profiles").update({ wavelength: next }).eq("id", sessionUserId); }, [sessionUserId]);
   const setDeckAnswer = useCallback((cardId: string, option: string) => setState((c) => { const next = { ...c.wavelength, deck: { ...c.wavelength.deck, [cardId]: option } }; syncWavelength(next); return { ...c, wavelength: next, profile: c.profile ? { ...c.profile, wavelength: next } : null }; }), [syncWavelength]);
