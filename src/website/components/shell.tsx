@@ -88,9 +88,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { href: "/", label: "Home", active: pathname === "/" },
     { href: "/instant", label: "Instant", active: isCurrent(pathname, "/instant") },
     { href: "/discover", label: "Discover", active: isCurrent(pathname, "/discover") },
+    { href: "/groups", label: "Rooms", active: isCurrent(pathname, "/groups") || isCurrent(pathname, "/rooms") },
     { href: "/wavelength", label: "Wavelength", active: isCurrent(pathname, "/wavelength") },
     { href: "/matches", label: "Matches", active: isCurrent(pathname, "/matches") },
   ];
+
+  const profileChipHref = state.profile ? "/you" : sessionEmail ? "/onboarding" : "/auth";
+  const profileChipActive =
+    isCurrent(pathname, "/you") || isCurrent(pathname, "/onboarding") || isCurrent(pathname, "/auth");
+  const ctaHref = phase === "idle" ? "/wavelength" : mysteryHref;
+  const ctaActive =
+    phase !== "idle" && (pathname === "/waiting" || pathname === "/room" || pathname === "/reveal");
 
   return (
     <div className={`shell ${eventMode ? "shell-event" : ""} ${standaloneMode ? "shell-standalone" : ""} ${adminMode ? "shell-admin" : ""}`}>
@@ -147,8 +155,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
               )}
             </button>
             <Link
-              href={state.profile ? "/you" : sessionEmail ? "/onboarding" : "/auth"}
-              className="nav-profile-chip"
+              href={profileChipHref}
+              aria-current={profileChipActive ? "page" : undefined}
+              className={`nav-profile-chip ${profileChipActive ? "is-active" : ""}`}
               aria-label={state.profile ? "Open profile" : sessionEmail ? "Finish profile" : "Sign in"}
             >
               <span className="nav-profile-dot" aria-hidden="true" />
@@ -160,7 +169,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     : "Sign in"}
               </span>
             </Link>
-            <Link href={phase === "idle" ? "/wavelength" : mysteryHref} className="topbar-cta" data-live={eventLive ? "true" : undefined}>
+            <Link
+              href={ctaHref}
+              aria-current={ctaActive ? "page" : undefined}
+              className={`topbar-cta ${ctaActive ? "is-active" : ""}`}
+              data-live={eventLive ? "true" : undefined}
+            >
               <span className="topbar-cta-dot" aria-hidden="true" />
               <span>{eventLive ? "Live now" : "9 PM room"}</span>
             </Link>
