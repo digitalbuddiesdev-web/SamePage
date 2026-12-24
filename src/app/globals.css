@@ -13953,3 +13953,17 @@ svg {
     font-size: 11.5px;
   }
 }
+
+/* Prevent any video/chat overlap in split mode */
+.omegle-video-col,
+.omegle-chat-col {
+  min-width: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .omegle-video-col .instant-video-stage-wrap {
+    flex: none;
+    height: auto;
+  }
+}

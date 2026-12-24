@@ -788,11 +788,7 @@ export function InstantChatScreen() {
             }
           >
             {videoMode && pair ? (
-              <motion.div
-                layout={!prefersReducedMotion}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.26, ease: [0.22, 1, 0.36, 1] }}
-                className={chatOpen ? "omegle-video-col" : "instant-video-duo-col"}
-              >
+              <div className={chatOpen ? "omegle-video-col" : "instant-video-duo-col"}>
                 <div className="instant-video-stage-wrap">
                   {pair.isBotFallback ? (
                     <VideoStage
@@ -883,7 +879,7 @@ export function InstantChatScreen() {
                     ) : null}
                   </div>
                 ) : null}
-              </motion.div>
+              </div>
             ) : null}
 
             <AnimatePresence initial={false}>
@@ -891,10 +887,10 @@ export function InstantChatScreen() {
               <motion.div
                 key="instant-chat-panel"
                 className="instant-chat-box omegle-chat-col panel"
-                initial={prefersReducedMotion ? false : { opacity: 0, x: 20, scale: 0.985 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={prefersReducedMotion ? undefined : { opacity: 0, x: 16, scale: 0.985 }}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, y: 8 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
               >
                 <div className="instant-chat-bar">
                   <div className="instant-chat-head-row">
