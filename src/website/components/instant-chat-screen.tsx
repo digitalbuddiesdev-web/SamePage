@@ -135,6 +135,38 @@ export function InstantChatScreen() {
     setPartnerTyping(false);
   }, [guestId]);
 
+  useEffect(() => {
+    const onPageHide = () => disconnectRoom();
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      disconnectRoom();
+    };
+  }, [disconnectRoom]);
+
+  const handlePartnerLeft = useCallback(() => {
+    if (phase !== "connected" || !pair) return;
+    setPartnerTyping(false);
+    setVeilOfferLeft(0);
+    setYouClear(false);
+    setThemClear(false);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `sys-left-${Date.now()}`,
+        from: "system",
+        text: `${pair.partnerAlias} left the room.`,
+        at: Date.now(),
+      },
+    ]);
+    setPhase("ended");
+    toast({
+      title: `${pair.partnerAlias} left the room`,
+      description: "Tap 'Look for a new stranger' to match again.",
+      tone: "info",
+    });
+  }, [phase, pair, toast]);
+
   const enterBotFallback = useCallback(() => {
     disconnectRoom();
     const fallbackAlias = ALIASES.find((a) => a !== myAlias) ?? "Silver Lantern";
@@ -574,7 +606,7 @@ export function InstantChatScreen() {
             <span className="status-pill-dot" aria-hidden="true" />
             {trustScore}✦ · {onlineCount} live
           </span>
-          <Link href="/" className="instant-exit-btn">
+          <Link href="/" className="instant-exit-btn" onClick={disconnectRoom}>
             Exit &times;
           </Link>
         </div>
@@ -807,6 +839,7 @@ export function InstantChatScreen() {
                       partnerAlias={pair.partnerAlias}
                       blurPx={Math.max(4, 18 - messages.filter((m) => m.from !== "system").length * 2)}
                       unveiled={isNormalVideo || (youClear && themClear)}
+                      onPartnerDisconnected={handlePartnerLeft}
                     />
                   )}
 

@@ -10,6 +10,7 @@ type Props = {
   partnerAlias: string;
   blurPx: number;
   unveiled?: boolean;
+  onPartnerDisconnected?: () => void;
 };
 
 export function LiveKitVeiledStage({
@@ -19,11 +20,17 @@ export function LiveKitVeiledStage({
   partnerAlias,
   blurPx,
   unveiled = false,
+  onPartnerDisconnected,
 }: Props) {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const roomRef = useRef<Room | null>(null);
+  const onPartnerDisconnectedRef = useRef(onPartnerDisconnected);
+
+  useEffect(() => {
+    onPartnerDisconnectedRef.current = onPartnerDisconnected;
+  }, [onPartnerDisconnected]);
 
   const [status, setStatus] = useState<"connecting" | "connected" | "error">("connecting");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -62,6 +69,7 @@ export function LiveKitVeiledStage({
       })
       .on(RoomEvent.ParticipantDisconnected, () => {
         setRemoteConnected(false);
+        onPartnerDisconnectedRef.current?.();
       })
       .on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
         const strangerSpeaking = speakers.some((s) => s.identity !== identity);
