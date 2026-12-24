@@ -13141,25 +13141,68 @@ html {
 }
 
 @media (max-width: 720px) {
+  .instant-window-shell {
+    gap: 10px;
+    min-height: calc(100dvh - 24px);
+  }
+  .instant-window-bar {
+    flex-wrap: nowrap;
+    padding: 8px 10px;
+    gap: 8px;
+    border-radius: 999px;
+  }
+  .instant-window-tag {
+    display: none;
+  }
+  .instant-window-name {
+    font-size: 15px;
+  }
+  .instant-window-right {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+  }
+  .instant-window-right .status-pill {
+    max-width: 126px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    padding: 4px 10px;
+  }
+  .instant-exit-btn {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  /* Mobile Duo Video View (chat collapsed) */
   .instant-video-duo-layout {
-    height: calc(100svh - 92px);
-    min-height: 440px;
+    height: calc(100dvh - 88px);
+    min-height: 430px;
   }
   .instant-video-duo-col {
     gap: 10px;
+    height: 100%;
+    min-height: 0;
   }
   .instant-video-duo-layout .lk-stage,
+  .instant-video-duo-layout .video-stage,
   .instant-video-duo-layout .video-grid {
     position: relative;
     display: block;
+    flex: 1 1 0;
+    width: 100%;
     height: 100%;
     min-height: 0;
   }
   .instant-video-duo-layout .lk-remote,
   .instant-video-duo-layout .video-tile-stranger {
+    position: relative;
     width: 100%;
     height: 100%;
-    min-height: 280px;
+    min-height: 0;
     aspect-ratio: auto;
     border-radius: 22px;
   }
@@ -13168,11 +13211,11 @@ html {
     position: absolute;
     top: 12px;
     right: 12px;
-    width: clamp(104px, 29vw, 140px);
+    width: clamp(98px, 28vw, 132px);
     aspect-ratio: 3 / 4;
     height: auto;
     min-height: 0;
-    z-index: 4;
+    z-index: 5;
     border-radius: 16px;
     border: 1.5px solid rgba(255, 255, 255, 0.24);
     box-shadow: 0 16px 34px rgba(0, 0, 0, 0.64);
@@ -13184,7 +13227,8 @@ html {
     padding: 3px;
     justify-content: center;
   }
-  .instant-video-duo-layout .lk-local .lk-label {
+  .instant-video-duo-layout .lk-local .lk-label,
+  .instant-video-duo-layout .video-tile-you .video-badge {
     display: none;
   }
   .instant-video-duo-layout .lk-local .lk-controls {
@@ -13195,14 +13239,94 @@ html {
     padding: 3px 6px;
   }
   .instant-video-dock-bar {
-    border-radius: 22px;
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
     gap: 8px;
+    border-radius: 999px;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
   }
   .instant-duo-stop,
+  .instant-video-dock-bar .chip,
   .instant-chat-fab {
     min-height: 40px;
-    padding: 0 14px;
+    padding: 0 12px;
     font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  /* Mobile Split View (chat expanded) */
+  .shell-standalone .omegle-split-layout {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 88px);
+    min-height: 450px;
+    gap: 10px;
+  }
+  .shell-standalone .omegle-video-col {
+    flex: 0 0 auto;
+    height: auto;
+  }
+  .shell-standalone .omegle-split-layout .lk-stage,
+  .shell-standalone .omegle-split-layout .video-stage.is-omegle-stack .video-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+    gap: 8px;
+    height: auto;
+  }
+  .shell-standalone .omegle-split-layout .lk-tile,
+  .shell-standalone .omegle-split-layout .video-stage.is-omegle-stack .video-tile {
+    aspect-ratio: 4 / 3;
+    min-height: 112px;
+    max-height: 20svh;
+    height: auto;
+    border-radius: 14px;
+  }
+  .shell-standalone .omegle-chat-col {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    padding: 10px;
+    gap: 8px;
+    border-radius: 18px;
+  }
+  .shell-standalone .instant-chat-bar {
+    flex: 0 0 auto;
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+  .shell-standalone .instant-bar-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+  .shell-standalone .instant-bar-actions::-webkit-scrollbar {
+    display: none;
+  }
+  .shell-standalone .instant-bar-actions .chip {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  .shell-standalone .instant-transcript.omegle-transcript {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+    padding: 10px;
+  }
+  .shell-standalone .omegle-composer-bar {
+    flex: 0 0 auto;
+    grid-template-columns: 64px minmax(0, 1fr) 64px;
+    gap: 6px;
+  }
+  .shell-standalone .omegle-composer-bar input,
+  .shell-standalone .omegle-stop-btn,
+  .shell-standalone .omegle-send-btn {
+    min-height: 44px;
   }
 }
