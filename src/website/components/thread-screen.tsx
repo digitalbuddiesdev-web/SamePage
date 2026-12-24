@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Composer, Transcript } from "@/website/components/transcript";
 import { HoldToConfirmButton } from "@/website/components/ui/hold-to-confirm";
+import { useToast } from "@/website/components/toast";
 import { playChime } from "@/lib/sound";
 import { useStore } from "@/lib/store";
 
 export function ThreadScreen({ id }: { id: string }) {
   const router = useRouter();
+  const { toast } = useToast();
   const { state, partnerTyping, sendThreadMessage, blockPartner } = useStore();
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
@@ -123,7 +125,11 @@ export function ThreadScreen({ id }: { id: string }) {
                 label="Hold to block match"
                 holdingLabel="Keep holding…"
                 confirmedLabel="Blocked"
-                onConfirm={() => blockPartner(id)}
+                onConfirm={() => {
+                  void blockPartner(id).then(() => {
+                    toast({ title: "Connection blocked", description: "They can no longer message you.", tone: "info" });
+                  });
+                }}
               />
             </div>
           ) : null}

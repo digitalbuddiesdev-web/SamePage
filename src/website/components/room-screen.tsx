@@ -12,6 +12,7 @@ import { AnimatedSwitch } from "@/website/components/ui/animated-switch";
 import { VeilIndicator } from "@/website/components/veil-indicator";
 import { LiveKitVeiledStage } from "@/website/components/livekit-veiled-stage";
 import { VideoStage } from "@/website/components/video-stage";
+import { useToast } from "@/website/components/toast";
 import { detectContactDetail } from "@/lib/safety";
 import { prompts, roomMs } from "@/lib/sample";
 import { remainingMs, useStore } from "@/lib/store";
@@ -19,6 +20,7 @@ import { formatClock } from "@/lib/time";
 
 export function RoomScreen() {
   const router = useRouter();
+  const { toast } = useToast();
   const { state, sessionUserId, partnerTyping, sendRoomMessage, endRoom, setRoomMode, skipStranger, beginRoom } = useStore();
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
@@ -72,6 +74,7 @@ export function RoomScreen() {
     setDraft("");
     setError("");
     skipStranger();
+    toast({ title: "Finding next stranger…", tone: "info" });
   }
 
   async function send() {

@@ -9,6 +9,7 @@ import { cities, intentions, partners } from "@/lib/sample";
 import { playChime } from "@/lib/sound";
 import { useStore } from "@/lib/store";
 import { SelectField } from "@/website/components/profile-form";
+import { useToast } from "@/website/components/toast";
 import type { PartnerPersona } from "@/lib/types";
 
 type SwipeHistoryItem = {
@@ -158,6 +159,7 @@ function SwipeCard({
 
 export function DiscoverScreen() {
   const { state, swipeAction } = useStore();
+  const { toast } = useToast();
   const [history, setHistory] = useState<SwipeHistoryItem[]>([]);
   const [veilPeek, setVeilPeek] = useState(false);
   const [boostActive, setBoostActive] = useState(false);
@@ -196,7 +198,11 @@ export function DiscoverScreen() {
     async (action: "like" | "super" | "pass") => {
       if (!current) return;
       const result = await swipeAction(current.id, action, action === "super" ? sparkNote : "");
-      if (result.error) { setActionError(result.error); return; }
+      if (result.error) {
+        setActionError(result.error);
+        toast({ title: "Could not record swipe", description: result.error, tone: "error" });
+        return;
+      }
       setActionError("");
       setHistory((prev) => [...prev, { partnerId: current.id, action }]);
       setSparkNote("");
@@ -204,17 +210,25 @@ export function DiscoverScreen() {
         setParticleBurst(action);
         playChime(result.matched ? "match" : "spark");
         window.setTimeout(() => setParticleBurst(null), 650);
+        if (action === "super" && !result.matched) {
+          toast({ title: "Spark note sent", description: `Your note is waiting for ${current.name}.`, tone: "spark" });
+        }
       }
       if (result.matched) {
         setMatchedCandidate(current);
+        toast({ title: `Matched with ${current.name}!`, tone: "spark" });
       }
     },
-    [current, sparkNote, swipeAction]
+    [current, sparkNote, swipeAction, toast]
   );
 
   const handleRewind = useCallback(() => {
-    setHistory((prev) => prev.slice(0, -1));
-  }, []);
+    setHistory((prev) => {
+      if (prev.length === 0) return prev;
+      toast({ title: "Rewound last card", tone: "info", durationMs: 2200 });
+      return prev.slice(0, -1);
+    });
+  }, [toast]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {

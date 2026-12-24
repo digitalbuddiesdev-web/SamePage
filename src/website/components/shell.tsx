@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ScrollReveal } from "@/website/components/scroll-reveal";
 import { InteractiveFooter } from "@/website/components/interactive-footer";
+import { ToastProvider, useToast } from "@/website/components/toast";
 import { isSoundMuted, setSoundMuted } from "@/lib/sound";
 import { useStore } from "@/lib/store";
 
@@ -51,9 +52,10 @@ function isCurrent(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function Shell({ children }: { children: React.ReactNode }) {
+function ShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const prefersReducedMotion = useReducedMotion();
+  const { toast } = useToast();
   const { ready, state, sessionEmail } = useStore();
   const eventMode = pathname === "/waiting" || pathname === "/room" || pathname === "/reveal";
   const standaloneMode = pathname === "/instant";
@@ -158,6 +160,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 const next = !muted;
                 setSoundMuted(next);
                 setMuted(next);
+                toast({
+                  title: next ? "Sound cues muted" : "Sound cues enabled",
+                  tone: "info",
+                  durationMs: 2200,
+                });
               }}
               aria-label={muted ? "Unmute subtle sound cues" : "Mute sound cues"}
               aria-pressed={!muted}
@@ -282,5 +289,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </nav>
       )}
     </div>
+  );
+}
+
+export function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <ToastProvider>
+      <ShellInner>{children}</ShellInner>
+    </ToastProvider>
   );
 }

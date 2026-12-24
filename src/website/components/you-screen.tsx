@@ -8,6 +8,7 @@ import { ProfileForm } from "@/website/components/profile-form";
 import { AnimatedSwitch } from "@/website/components/ui/animated-switch";
 import { HoldToConfirmButton } from "@/website/components/ui/hold-to-confirm";
 import { VoiceIntroWidget } from "@/website/components/voice-intro";
+import { useToast } from "@/website/components/toast";
 import { getTrustScore } from "@/lib/trust";
 import { useStore } from "@/lib/store";
 import { ageFromIso } from "@/lib/time";
@@ -15,6 +16,7 @@ import type { Profile } from "@/lib/types";
 
 export function YouScreen() {
   const router = useRouter();
+  const { toast } = useToast();
   const { state, saveProfile, deleteMyAccount } = useStore();
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -40,9 +42,14 @@ export function YouScreen() {
   async function onSave(nextProfile: Profile) {
     setSaveError(null);
     const err = await saveProfile(nextProfile);
-    if (err) { setSaveError(err); return; }
+    if (err) {
+      setSaveError(err);
+      toast({ title: "Could not save profile", description: err, tone: "error" });
+      return;
+    }
     setSaved(true);
     setEditing(false);
+    toast({ title: "Profile updated", tone: "success" });
   }
 
   function remove() {

@@ -5,12 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { MotionArtCard, SafetyPrismGraphic } from "@/website/components/art-showcase";
 import { ProfileForm } from "@/website/components/profile-form";
+import { useToast } from "@/website/components/toast";
 import { useStore } from "@/lib/store";
 import type { Profile, RoomMode } from "@/lib/types";
 
 export function OnboardingScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { toast } = useToast();
   const { state, saveProfile, joinQueue } = useStore();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -23,15 +25,26 @@ export function OnboardingScreen() {
     setSaving(true);
     setError(null);
     const err = await saveProfile(profile);
-    if (err) { setSaving(false); setError(err); return; }
+    if (err) {
+      setSaving(false);
+      setError(err);
+      toast({ title: "Could not save profile", description: err, tone: "error" });
+      return;
+    }
     if (next === "waiting") {
       const joinErr = await joinQueue(mode);
       setSaving(false);
-      if (joinErr) { setError(joinErr); return; }
+      if (joinErr) {
+        setError(joinErr);
+        toast({ title: "Could not enter room queue", description: joinErr, tone: "error" });
+        return;
+      }
+      toast({ title: "Profile saved", description: "Entering the 9:00 PM room…", tone: "spark" });
       router.push("/waiting");
       return;
     }
     setSaving(false);
+    toast({ title: "Profile created", description: "You are ready for tonight's rooms.", tone: "success" });
     router.push("/you");
   }
 

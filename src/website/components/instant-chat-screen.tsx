@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { RoomMiniGame } from "@/website/components/room-minigame";
 import { LiveKitVeiledStage } from "@/website/components/livekit-veiled-stage";
 import { VideoStage } from "@/website/components/video-stage";
+import { useToast } from "@/website/components/toast";
 import { detectContactDetail } from "@/lib/safety";
 import { interestOptions, prompts } from "@/lib/sample";
 import { playChime } from "@/lib/sound";
@@ -51,6 +52,7 @@ const ALIASES = [
 ];
 
 export function InstantChatScreen() {
+  const { toast } = useToast();
   const [guestId] = useState(() =>
     typeof crypto !== "undefined" ? crypto.randomUUID() : `guest-${Math.random().toString(36).slice(2)}`
   );
@@ -458,8 +460,10 @@ export function InstantChatScreen() {
     setYouKeep(true);
     if (pair?.isBotFallback) {
       setThemKeep(true);
+      toast({ title: "✦ Mutual Spark!", description: "You both said yes.", tone: "spark" });
       return;
     }
+    toast({ title: "♥ Said Yes", description: "Waiting for their response…", tone: "spark" });
     if (roomRef.current) {
       void roomRef.current.send({
         type: "broadcast",
@@ -475,8 +479,10 @@ export function InstantChatScreen() {
     if (pair?.isBotFallback) {
       setThemClear(true);
       playChime("match");
+      toast({ title: "✦ Veil lifted!", description: "Both feeds are now clear.", tone: "spark" });
       return;
     }
+    toast({ title: "Veil peel offered", description: "Waiting for stranger to accept…", tone: "info" });
     if (roomRef.current) {
       void roomRef.current.send({
         type: "broadcast",

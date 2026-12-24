@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { MotionArtCard, SafetyPrismGraphic } from "@/website/components/art-showcase";
+import { useToast } from "@/website/components/toast";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 
 type Mode = "signin" | "signup" | "reset";
@@ -27,6 +28,7 @@ export function AuthScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const prefersReducedMotion = useReducedMotion();
+  const { toast } = useToast();
   const supabase = useMemo(() => createSupabaseClient(), []);
 
   const rawNext = searchParams.get("next");
@@ -101,6 +103,7 @@ export function AuthScreen() {
       setSentEmail(cleanEmail);
       setStatus("sent");
       setMessage("Password reset link sent. Check your inbox and spam folder.");
+      toast({ title: "Reset link sent", description: cleanEmail, tone: "success" });
       return;
     }
 
@@ -169,6 +172,7 @@ export function AuthScreen() {
     }
     setStatus("sent");
     setMessage("Confirmation email resent. Check your inbox.");
+    toast({ title: "Confirmation email resent", description: sentEmail, tone: "success" });
   }
 
   async function handleSignOut() {
@@ -178,6 +182,7 @@ export function AuthScreen() {
     setStatus("idle");
     setMessage(null);
     setSentEmail(null);
+    toast({ title: "Signed out", tone: "info" });
   }
 
   const activeTab: "signin" | "signup" = mode === "signup" ? "signup" : "signin";

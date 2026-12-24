@@ -6,11 +6,13 @@ import { useRouter } from "next/navigation";
 import { useDialogOpen } from "@/website/components/use-dialog";
 import { reportReasons } from "@/lib/sample";
 import { SelectField } from "@/website/components/profile-form";
+import { useToast } from "@/website/components/toast";
 import { useStore } from "@/lib/store";
 
 export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const dialogRef = useDialogOpen(open);
   const router = useRouter();
+  const { toast } = useToast();
   const { state, reportAndLeave } = useStore();
   const [reason, setReason] = useState<(typeof reportReasons)[number]>(reportReasons[0]);
   const [note, setNote] = useState("");
@@ -34,6 +36,7 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
       }
       dialogRef.current?.close();
       reportAndLeave(reason, note);
+      toast({ title: "Report submitted", description: "Thank you for helping keep Same Page safe.", tone: "info" });
       onClose();
       router.push("/reveal");
     } catch {

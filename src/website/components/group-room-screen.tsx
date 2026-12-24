@@ -6,12 +6,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import { detectContactDetail, sanitizePlainText } from "@/lib/safety";
 import { playChime } from "@/lib/sound";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
+import { useToast } from "@/website/components/toast";
 import { useStore } from "@/lib/store";
 
 type Msg = { id: string; sender_id: string; body: string; created_at: string };
 type ShardInfo = { shard_index: number; member_count: number; user_limit: number; room_quantity: number };
 
 export function GroupRoomScreen({ id }: { id: string }) {
+  const { toast } = useToast();
   const { sessionUserId } = useStore();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [err, setErr] = useState<string | null>(null);
@@ -77,10 +79,16 @@ export function GroupRoomScreen({ id }: { id: string }) {
     // Prefer atomic sharded join RPC; fall back cleanly if migration isn't present.
     const sharded = await supabase.rpc("join_group_room_sharded", { p_room_id: id });
     if (!sharded.error && sharded.data) {
-      setShard(sharded.data as ShardInfo);
+      const info = sharded.data as ShardInfo;
+      setShard(info);
       setJoined(true);
       setJoining(false);
       playChime("spark");
+      toast({
+        title: `Joined ${name}`,
+        description: `Shard #${info.shard_index} · ${info.member_count}/${info.user_limit} inside`,
+        tone: "success",
+      });
       return;
     }
 
@@ -88,10 +96,12 @@ export function GroupRoomScreen({ id }: { id: string }) {
     setJoining(false);
     if (error) {
       setErr(error.message);
+      toast({ title: "Could not join room", description: error.message, tone: "error" });
       return;
     }
     setJoined(true);
     playChime("spark");
+    toast({ title: `Joined ${name}`, tone: "success" });
   }
 
   async function send(e: FormEvent) {
@@ -104,6 +114,7 @@ export function GroupRoomScreen({ id }: { id: string }) {
     const blocked = detectContactDetail(body);
     if (blocked) {
       setErr(blocked);
+      toast({ title: "Blocked by privacy veil", description: blocked, tone: "error" });
       return;
     }
 
