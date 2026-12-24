@@ -822,7 +822,7 @@ export function InstantChatScreen() {
                   ) : null}
                 </div>
 
-                {!chatOpen && phase === "connected" && themClear && !youClear && veilOfferLeft > 0 ? (
+                {!chatOpen && !isNormalVideo && phase === "connected" && themClear && !youClear && veilOfferLeft > 0 ? (
                   <div className="instant-veil-offer-banner" role="status">
                     <span>✦ <strong>{pair.partnerAlias}</strong> peeled the veil!</span>
                     <button type="button" className="btn instant-veil-accept-btn" onClick={handleOfferClear}>
@@ -844,7 +844,7 @@ export function InstantChatScreen() {
                     >
                       <span>{phase === "ended" ? "New stranger →" : confirmNext ? "Confirm skip?" : "Next stranger"}</span>
                     </button>
-                    {phase === "connected" ? (
+                    {!isNormalVideo && phase === "connected" ? (
                       <button
                         type="button"
                         className={`chip ${youClear || themClear ? "chip-on" : ""}`}
@@ -925,7 +925,7 @@ export function InstantChatScreen() {
                   </div>
 
                 <div className="instant-bar-actions">
-                  {videoMode && phase === "connected" ? (
+                  {videoMode && !isNormalVideo && phase === "connected" ? (
                     <button
                       type="button"
                       className={`chip ${youClear || themClear ? "chip-on" : ""}`}
@@ -965,7 +965,7 @@ export function InstantChatScreen() {
                 </div>
               </div>
 
-              {phase === "connected" && themClear && !youClear && veilOfferLeft > 0 ? (
+              {!isNormalVideo && phase === "connected" && themClear && !youClear && veilOfferLeft > 0 ? (
                 <div className="instant-veil-offer-banner" role="status">
                   <span>✦ <strong>{pair?.partnerAlias}</strong> peeled the veil!</span>
                   <button type="button" className="btn instant-veil-accept-btn" onClick={handleOfferClear}>
