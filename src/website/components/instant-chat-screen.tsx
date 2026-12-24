@@ -612,7 +612,11 @@ export function InstantChatScreen() {
                   className={`instant-mode-card ${chatMode === "text" ? "is-active" : ""}`}
                   onClick={() => setChatMode("text")}
                 >
-                  <span className="instant-mode-icon" aria-hidden="true">✎</span>
+                  <span className="instant-mode-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z" />
+                    </svg>
+                  </span>
                   <strong>Text only</strong>
                   <small>Fast anonymous chat</small>
                 </button>
@@ -623,7 +627,15 @@ export function InstantChatScreen() {
                   className={`instant-mode-card ${chatMode === "veiled" ? "is-active" : ""}`}
                   onClick={() => setChatMode("veiled")}
                 >
-                  <span className="instant-mode-icon" aria-hidden="true">◐</span>
+                  <div className="instant-mode-top">
+                    <span className="instant-mode-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
+                        <circle cx="12" cy="12" r="8" />
+                        <path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor" stroke="none" />
+                      </svg>
+                    </span>
+                    <span className="instant-mode-pill">POPULAR</span>
+                  </div>
                   <strong>Veiled video</strong>
                   <small>Blurred until mutual yes</small>
                 </button>
@@ -634,7 +646,12 @@ export function InstantChatScreen() {
                   className={`instant-mode-card ${chatMode === "video" ? "is-active" : ""}`}
                   onClick={() => setChatMode("video")}
                 >
-                  <span className="instant-mode-icon" aria-hidden="true">◉</span>
+                  <span className="instant-mode-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
+                      <rect x="3" y="6" width="13" height="12" rx="2.5" />
+                      <path d="m16 10 5-3v10l-5-3v-4Z" />
+                    </svg>
+                  </span>
                   <strong>Normal video</strong>
                   <small>Clear camera right away</small>
                 </button>
@@ -644,8 +661,28 @@ export function InstantChatScreen() {
             {/* Step 2: Interest Tags */}
             <div className="instant-section-block">
               <div className="instant-section-label">
-                <span className="meta">2 · SHARED TOPICS</span>
-                <span className="meta">{selectedInterests.length}/6 selected</span>
+                <span className="meta">2 · SHARED TOPICS ({selectedInterests.length}/6)</span>
+                <div className="instant-topic-utils">
+                  <button
+                    type="button"
+                    className="instant-util-btn"
+                    onClick={() => {
+                      const pool = [...interestOptions].sort(() => Math.random() - 0.5);
+                      setSelectedInterests(pool.slice(0, 3));
+                    }}
+                  >
+                    Surprise me
+                  </button>
+                  {selectedInterests.length > 0 ? (
+                    <button
+                      type="button"
+                      className="instant-util-btn"
+                      onClick={() => setSelectedInterests([])}
+                    >
+                      Clear
+                    </button>
+                  ) : null}
+                </div>
               </div>
 
               <div className="chips instant-chips-v2" role="group" aria-label="Common interests">
