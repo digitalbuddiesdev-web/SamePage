@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { RoomMiniGame } from "@/website/components/room-minigame";
 import { LiveKitVeiledStage } from "@/website/components/livekit-veiled-stage";
 import { VideoStage } from "@/website/components/video-stage";
@@ -52,6 +52,7 @@ const ALIASES = [
 ];
 
 export function InstantChatScreen() {
+  const prefersReducedMotion = useReducedMotion();
   const { toast } = useToast();
   const [guestId] = useState(() =>
     typeof crypto !== "undefined" ? crypto.randomUUID() : `guest-${Math.random().toString(36).slice(2)}`
@@ -787,7 +788,11 @@ export function InstantChatScreen() {
             }
           >
             {videoMode && pair ? (
-              <div className={chatOpen ? "omegle-video-col" : "instant-video-duo-col"}>
+              <motion.div
+                layout={!prefersReducedMotion}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.26, ease: [0.22, 1, 0.36, 1] }}
+                className={chatOpen ? "omegle-video-col" : "instant-video-duo-col"}
+              >
                 <div className="instant-video-stage-wrap">
                   {pair.isBotFallback ? (
                     <VideoStage
@@ -878,23 +883,50 @@ export function InstantChatScreen() {
                     ) : null}
                   </div>
                 ) : null}
-              </div>
+              </motion.div>
             ) : null}
 
-            {(!videoMode || chatOpen) ? (
-            <div className="instant-chat-box omegle-chat-col panel">
-              <div className="instant-chat-bar">
-                <div className="instant-peer-info">
-                  <span className="status-pill" data-tone={phase === "connected" ? "rose" : undefined}>
-                    <span className="status-pill-dot" aria-hidden="true" />
-                    {phase === "connected" ? `Connected: ${pair?.partnerAlias}` : "Disconnected"}
-                  </span>
-                  {pair && pair.sharedInterests.length > 0 ? (
-                    <span className="meta">
-                      Both like: {pair.sharedInterests.join(", ")}
-                    </span>
-                  ) : null}
-                </div>
+            <AnimatePresence initial={false}>
+              {(!videoMode || chatOpen) ? (
+              <motion.div
+                key="instant-chat-panel"
+                className="instant-chat-box omegle-chat-col panel"
+                initial={prefersReducedMotion ? false : { opacity: 0, x: 20, scale: 0.985 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, x: 16, scale: 0.985 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <div className="instant-chat-bar">
+                  <div className="instant-chat-head-row">
+                    <div className="instant-peer-info">
+                      <span className="status-pill" data-tone={phase === "connected" ? "rose" : undefined}>
+                        <span className="status-pill-dot" aria-hidden="true" />
+                        {phase === "connected" ? `Connected: ${pair?.partnerAlias}` : "Disconnected"}
+                      </span>
+                      {pair && pair.sharedInterests.length > 0 ? (
+                        <span className="meta">
+                          Both like: {pair.sharedInterests.join(", ")}
+                        </span>
+                      ) : null}
+                    </div>
+                    {videoMode ? (
+                      <button
+                        type="button"
+                        className="instant-chat-minimize-btn"
+                        aria-label="Minimize chat to side-by-side video"
+                        title="Minimize chat"
+                        onClick={() => {
+                          setSeenPartnerCount(partnerMsgCount);
+                          setChatOpen(false);
+                        }}
+                      >
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
+                          <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7" />
+                        </svg>
+                        <span>Minimize</span>
+                      </button>
+                    ) : null}
+                  </div>
 
                 <div className="instant-bar-actions">
                   {videoMode && phase === "connected" ? (
@@ -934,19 +966,6 @@ export function InstantChatScreen() {
                     disabled={phase !== "connected"}
                     onSendMove={(move) => void sendTextDirect(move)}
                   />
-                  {videoMode ? (
-                    <button
-                      type="button"
-                      className="chip"
-                      aria-label="Minimize chat to side-by-side video"
-                      onClick={() => {
-                        setSeenPartnerCount(partnerMsgCount);
-                        setChatOpen(false);
-                      }}
-                    >
-                      ✕ Hide chat
-                    </button>
-                  ) : null}
                 </div>
               </div>
 
@@ -1039,8 +1058,9 @@ export function InstantChatScreen() {
                   <small>Enter</small>
                 </button>
               </form>
-            </div>
+            </motion.div>
             ) : null}
+            </AnimatePresence>
           </motion.div>
         )}
       </AnimatePresence>
