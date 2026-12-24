@@ -13681,11 +13681,41 @@ svg {
   font-size: 14.5px;
   line-height: 1.48;
   word-break: break-word;
+  color: #f4f6ff;
+}
+
+.instant-msg.is-you {
+  background: linear-gradient(135deg, rgba(102, 115, 255, 0.92), rgba(138, 108, 255, 0.88));
+  border-color: rgba(196, 206, 255, 0.52);
+  box-shadow: 0 8px 20px -10px rgba(102, 115, 255, 0.6);
+}
+
+.instant-msg.is-you p {
+  color: #ffffff;
+}
+
+.instant-msg.is-you small {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.instant-msg.is-them {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.instant-msg.is-them p {
+  color: #f5f7ff;
+}
+
+.instant-msg.is-system {
+  background: rgba(114, 127, 255, 0.14);
+  border-color: rgba(114, 127, 255, 0.28);
+  color: #d6deff;
 }
 
 .instant-room-wrap {
-  width: min(820px, 100%);
-  height: clamp(520px, calc(100dvh - 114px), 820px);
+  width: min(860px, 100%);
+  height: clamp(460px, calc(100dvh - 134px), 780px);
   margin: 0 auto;
 }
 
@@ -13694,6 +13724,11 @@ svg {
   min-height: 0;
   padding: 18px 20px;
   gap: 12px;
+  background: linear-gradient(180deg, rgba(20, 25, 44, 0.96), rgba(12, 16, 29, 0.98));
+  border: 1px solid rgba(171, 194, 220, 0.24);
+  box-shadow:
+    0 24px 60px -24px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .instant-room-wrap .instant-transcript.omegle-transcript {
@@ -13701,16 +13736,28 @@ svg {
   min-height: 0;
   max-height: none;
   padding: 16px;
+  background: rgba(7, 10, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .instant-room-wrap .omegle-composer-bar {
   flex: 0 0 auto;
 }
 
+.instant-chat-box .omegle-composer-bar input {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.instant-chat-box .omegle-composer-bar input::placeholder {
+  color: rgba(220, 228, 248, 0.56);
+}
+
 @media (max-width: 720px) {
   .instant-room-wrap {
-    height: calc(100dvh - 84px);
-    min-height: 430px;
+    height: calc(100dvh - 100px);
+    min-height: 400px;
   }
   .instant-room-wrap .instant-chat-box {
     height: 100%;
