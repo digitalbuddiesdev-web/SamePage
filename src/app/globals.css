@@ -12988,27 +12988,47 @@ html {
 }
 
 @media (max-width: 560px) {
-  .lk-stage,
-  .video-stage.is-omegle-stack .video-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
+  .omegle-split-layout .lk-stage,
+  .omegle-split-layout .video-stage.is-omegle-stack .video-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
   }
-  .lk-tile,
-  .video-stage.is-omegle-stack .video-tile {
-    aspect-ratio: 16 / 10;
-    min-height: 175px;
-    max-height: 32svh;
+  .omegle-split-layout .lk-tile,
+  .omegle-split-layout .video-stage.is-omegle-stack .video-tile {
+    aspect-ratio: 4 / 3;
+    min-height: 132px;
+    max-height: 24svh;
+    border-radius: 14px;
   }
-  .lk-tile-bar {
-    left: 6px;
-    right: 6px;
-    bottom: 6px;
-    gap: 6px;
+  .omegle-split-layout .lk-tile-bar {
+    left: 4px;
+    right: 4px;
+    bottom: 4px;
+    padding: 4px 5px;
+    gap: 4px;
+  }
+  .omegle-split-layout .lk-local .lk-label {
+    display: none;
   }
   .lk-label,
   .lk-pill {
-    font-size: 10.5px;
-    padding: 4px 8px;
+    font-size: 10px;
+    padding: 3px 7px;
+  }
+  .omegle-chat-col {
+    min-height: clamp(320px, 50svh, 480px);
+  }
+  .room-console-head {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .room-console-head h1 {
+    font-size: 1.3rem;
+  }
+  .room-head-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 }
 
@@ -13122,24 +13142,67 @@ html {
 
 @media (max-width: 720px) {
   .instant-video-duo-layout {
-    height: auto;
-    min-height: 0;
+    height: calc(100svh - 92px);
+    min-height: 440px;
+  }
+  .instant-video-duo-col {
+    gap: 10px;
   }
   .instant-video-duo-layout .lk-stage,
   .instant-video-duo-layout .video-grid {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto;
-    gap: 10px;
+    position: relative;
+    display: block;
+    height: 100%;
+    min-height: 0;
   }
-  .instant-video-duo-layout .lk-tile,
-  .instant-video-duo-layout .video-tile {
-    aspect-ratio: 16 / 10;
-    min-height: 195px;
-    max-height: 36svh;
+  .instant-video-duo-layout .lk-remote,
+  .instant-video-duo-layout .video-tile-stranger {
+    width: 100%;
+    height: 100%;
+    min-height: 280px;
+    aspect-ratio: auto;
+    border-radius: 22px;
+  }
+  .instant-video-duo-layout .lk-local,
+  .instant-video-duo-layout .video-tile-you {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: clamp(104px, 29vw, 140px);
+    aspect-ratio: 3 / 4;
     height: auto;
+    min-height: 0;
+    z-index: 4;
+    border-radius: 16px;
+    border: 1.5px solid rgba(255, 255, 255, 0.24);
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.64);
+  }
+  .instant-video-duo-layout .lk-local .lk-tile-bar {
+    left: 4px;
+    right: 4px;
+    bottom: 4px;
+    padding: 3px;
+    justify-content: center;
+  }
+  .instant-video-duo-layout .lk-local .lk-label {
+    display: none;
+  }
+  .instant-video-duo-layout .lk-local .lk-controls {
+    gap: 4px;
+  }
+  .instant-video-duo-layout .lk-local .lk-pill {
+    font-size: 9.5px;
+    padding: 3px 6px;
   }
   .instant-video-dock-bar {
-    border-radius: 20px;
-    padding: 10px 12px;
+    border-radius: 22px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  .instant-duo-stop,
+  .instant-chat-fab {
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 12.5px;
   }
 }
