@@ -13557,3 +13557,118 @@ html {
   padding: 0 16px;
   font-size: 13px;
 }
+
+/* ---------------------------------------------------------
+   High-Visibility Mic & Cam Controls (.lk-pill)
+   --------------------------------------------------------- */
+.lk-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(9, 12, 22, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.8);
+  transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+
+.lk-pill:hover {
+  transform: translateY(-1px);
+}
+
+.lk-pill.is-on {
+  background: rgba(16, 22, 42, 0.9);
+  border-color: rgba(125, 245, 185, 0.65);
+  color: #e9fff3;
+  box-shadow: 0 8px 20px -8px rgba(110, 247, 178, 0.35);
+}
+
+.lk-pill.is-on svg {
+  color: #7df5b9;
+}
+
+.lk-pill.is-off {
+  background: rgba(235, 68, 92, 0.92);
+  border-color: rgba(255, 184, 194, 0.8);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -8px rgba(235, 68, 92, 0.55);
+}
+
+@media (max-width: 720px) {
+  .instant-video-duo-layout .lk-local .lk-pill {
+    min-height: 28px;
+    padding: 0 7px;
+    gap: 4px;
+    font-size: 10px;
+  }
+  .instant-video-duo-layout .lk-local .lk-pill svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+/* ---------------------------------------------------------
+   Universal Responsive Hardening (360px - 1440px+)
+   --------------------------------------------------------- */
+html,
+body {
+  overflow-x: clip;
+}
+
+img,
+video,
+svg {
+  max-width: 100%;
+}
+
+@media (max-width: 960px) {
+  .sp-hero {
+    margin-left: 0;
+    margin-right: 0;
+    width: 100%;
+    min-height: auto;
+    padding: 28px 18px 24px;
+  }
+  .sp-hero-inner {
+    grid-template-columns: 1fr;
+    min-height: auto;
+    gap: 20px;
+    padding: 8px 0;
+  }
+  .sp-hero-copy {
+    padding: 8px 0 12px;
+  }
+  .bento-profile-grid,
+  .auth-studio-grid,
+  .onboarding-grid,
+  .thread-studio-grid,
+  .room-console-grid,
+  .ws-grid,
+  .mr-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .panel {
+    padding: 16px;
+    border-radius: 20px;
+  }
+  .actions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .actions .btn,
+  .actions .btn-ghost {
+    min-height: 44px;
+  }
+}

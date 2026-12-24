@@ -183,11 +183,44 @@ export function LiveKitVeiledStage({
         <div className="lk-tile-bar">
           <span className="lk-label">You</span>
           <div className="lk-controls">
-            <button type="button" className="lk-pill" aria-pressed={micOn} onClick={() => void toggleMic()}>
-              {micOn ? "Mic on" : "Muted"}
+            <button
+              type="button"
+              className={`lk-pill ${micOn ? "is-on" : "is-off"}`}
+              aria-pressed={micOn}
+              aria-label={micOn ? "Mute microphone" : "Unmute microphone"}
+              onClick={() => void toggleMic()}
+            >
+              {micOn ? (
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="11" rx="3" />
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
+                  <path d="m3 3 18 18M9 9v2a3 3 0 0 0 5.12 2.12M15 9.34V6a3 3 0 0 0-5.94-.6" />
+                  <path d="M17 16.95A7 7 0 0 1 5 12m14 0a7 7 0 0 1-.11 1.23M12 19v2M9 21h6" />
+                </svg>
+              )}
+              <span>{micOn ? "Mic" : "Muted"}</span>
             </button>
-            <button type="button" className="lk-pill" aria-pressed={camOn} onClick={() => void toggleCam()}>
-              {camOn ? "Cam on" : "Cam off"}
+            <button
+              type="button"
+              className={`lk-pill ${camOn ? "is-on" : "is-off"}`}
+              aria-pressed={camOn}
+              aria-label={camOn ? "Turn camera off" : "Turn camera on"}
+              onClick={() => void toggleCam()}
+            >
+              {camOn ? (
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
+                  <rect x="3" y="6" width="13" height="12" rx="2.5" />
+                  <path d="m16 10 5-3v10l-5-3v-4Z" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
+                  <path d="m3 3 18 18M10.6 6H14a2 2 0 0 1 2 2v2.4M16 16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 1.1-1.78M16 10l5-3v10l-3.4-2.04" />
+                </svg>
+              )}
+              <span>{camOn ? "Cam" : "Cam off"}</span>
             </button>
           </div>
         </div>
