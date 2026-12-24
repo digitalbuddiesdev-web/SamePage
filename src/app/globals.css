@@ -13485,3 +13485,75 @@ html {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------
+   Instant Chat 7s Veil Offer & Stranger Skipped Screen
+   --------------------------------------------------------- */
+.instant-video-stage-wrap {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.instant-ended-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  border-radius: 22px;
+  background: rgba(8, 10, 19, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.instant-ended-overlay h3 {
+  margin: 0;
+  font-size: clamp(1.3rem, 2.5vw, 1.75rem);
+  color: #ffffff;
+}
+
+.instant-ended-overlay p {
+  margin: 0 0 6px;
+}
+
+.instant-veil-offer-banner,
+.instant-ended-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(114, 127, 255, 0.2), rgba(255, 127, 196, 0.16));
+  border: 1px solid rgba(255, 127, 196, 0.48);
+  color: #ffffff;
+  font-size: 13.5px;
+}
+
+.instant-ended-banner p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+}
+
+.instant-veil-accept-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 12.5px;
+}
+
+.instant-duo-new {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 13px;
+}

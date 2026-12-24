@@ -75,6 +75,7 @@ export function InstantChatScreen() {
   const [themKeep, setThemKeep] = useState(false);
   const [youClear, setYouClear] = useState(false);
   const [themClear, setThemClear] = useState(false);
+  const [veilOfferLeft, setVeilOfferLeft] = useState(0);
   const [showBotOption, setShowBotOption] = useState(false);
   const [trustScore, setTrustScore] = useState(100);
   const [chatOpen, setChatOpen] = useState(false);
@@ -93,11 +94,31 @@ export function InstantChatScreen() {
   const roomRef = useRef<ReturnType<NonNullable<ReturnType<typeof createSupabaseClient>>["channel"]> | null>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const typingTimerRef = useRef<number | null>(null);
+  const youClearRef = useRef(false);
+
+  useEffect(() => {
+    youClearRef.current = youClear;
+  }, [youClear]);
 
   useEffect(() => {
     if (!transcriptRef.current) return;
     transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight;
   }, [messages.length, partnerTyping, chatOpen]);
+
+  useEffect(() => {
+    if (phase !== "connected" || veilOfferLeft <= 0 || (youClear && themClear)) return;
+    const id = window.setInterval(() => {
+      setVeilOfferLeft((prev) => {
+        if (prev <= 1) {
+          setYouClear(false);
+          setThemClear(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [phase, veilOfferLeft, youClear, themClear]);
 
   const disconnectRoom = useCallback(() => {
     const supabase = createSupabaseClient();
@@ -310,18 +331,40 @@ export function InstantChatScreen() {
           playChime("spark");
         } else if (msg.type === "offer_clear") {
           setThemClear(true);
-          playChime("spark");
+          if (youClearRef.current) {
+            setVeilOfferLeft(0);
+            playChime("match");
+            toast({ title: "✦ Veil lifted!", description: "Both feeds are now clear.", tone: "spark" });
+          } else {
+            setVeilOfferLeft(7);
+            playChime("spark");
+            toast({
+              title: `${pair.partnerAlias} peeled the veil!`,
+              description: "Tap 'Peel veil too' within 7s to reveal.",
+              tone: "spark",
+              durationMs: 6500,
+            });
+          }
         } else if (msg.type === "leave") {
+          setPartnerTyping(false);
+          setVeilOfferLeft(0);
+          setYouClear(false);
+          setThemClear(false);
           setMessages((prev) => [
             ...prev,
             {
               id: `sys-left-${Date.now()}`,
               from: "system",
-              text: `${pair.partnerAlias} disconnected.`,
+              text: `${pair.partnerAlias} skipped this chat.`,
               at: Date.now(),
             },
           ]);
           setPhase("ended");
+          toast({
+            title: `${pair.partnerAlias} skipped this chat`,
+            description: "Tap 'Look for a new stranger' to match again.",
+            tone: "info",
+          });
         }
       })
       .subscribe();
@@ -331,7 +374,7 @@ export function InstantChatScreen() {
       roomRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [phase, pair, guestId]);
+  }, [phase, pair, guestId, toast]);
 
   const handleNextStranger = useCallback(() => {
     if (phase === "connected" && !confirmNext) {
@@ -342,6 +385,11 @@ export function InstantChatScreen() {
     setPair(null);
     setMessages([]);
     setConfirmNext(false);
+    setYouKeep(false);
+    setThemKeep(false);
+    setYouClear(false);
+    setThemClear(false);
+    setVeilOfferLeft(0);
     setPhase("searching");
   }, [phase, confirmNext, disconnectRoom]);
 
@@ -474,15 +522,30 @@ export function InstantChatScreen() {
   }
 
   function handleOfferClear() {
+    if (youClear && themClear) return;
     setYouClear(true);
-    playChime("spark");
     if (pair?.isBotFallback) {
-      setThemClear(true);
-      playChime("match");
-      toast({ title: "✦ Veil lifted!", description: "Both feeds are now clear.", tone: "spark" });
+      playChime("spark");
+      setVeilOfferLeft(7);
+      window.setTimeout(() => {
+        setThemClear(true);
+        setVeilOfferLeft(0);
+        playChime("match");
+        toast({ title: "✦ Veil lifted!", description: "Both feeds are now clear.", tone: "spark" });
+      }, 900);
       return;
     }
-    toast({ title: "Veil peel offered", description: "Waiting for stranger to accept…", tone: "info" });
+
+    if (themClear) {
+      setVeilOfferLeft(0);
+      playChime("match");
+      toast({ title: "✦ Veil lifted!", description: "Both feeds are now clear.", tone: "spark" });
+    } else {
+      setVeilOfferLeft(7);
+      playChime("spark");
+      toast({ title: "Veil peel offered (7s)", description: "Waiting for them to peel from their side…", tone: "info", durationMs: 4500 });
+    }
+
     if (roomRef.current) {
       void roomRef.current.send({
         type: "broadcast",
@@ -688,47 +751,75 @@ export function InstantChatScreen() {
           >
             {videoMode && pair ? (
               <div className={chatOpen ? "omegle-video-col" : "instant-video-duo-col"}>
-                {pair.isBotFallback ? (
-                  <VideoStage
-                    layout={chatOpen ? "omegle-stack" : "grid"}
-                    mutualClear={isNormalVideo || (youClear && themClear)}
-                    messageCount={messages.filter((m) => m.from !== "system").length}
-                    roomId={null}
-                    strangerAlias={pair.partnerAlias}
-                    typing={partnerTyping}
-                  />
-                ) : (
-                  <LiveKitVeiledStage
-                    roomName={`sp-instant-${pair.roomId}`}
-                    identity={guestId}
-                    displayName={myAlias}
-                    partnerAlias={pair.partnerAlias}
-                    blurPx={Math.max(4, 18 - messages.filter((m) => m.from !== "system").length * 2)}
-                    unveiled={isNormalVideo || (youClear && themClear)}
-                  />
-                )}
+                <div className="instant-video-stage-wrap">
+                  {pair.isBotFallback ? (
+                    <VideoStage
+                      layout={chatOpen ? "omegle-stack" : "grid"}
+                      mutualClear={isNormalVideo || (youClear && themClear)}
+                      messageCount={messages.filter((m) => m.from !== "system").length}
+                      roomId={null}
+                      strangerAlias={pair.partnerAlias}
+                      typing={partnerTyping}
+                    />
+                  ) : (
+                    <LiveKitVeiledStage
+                      roomName={`sp-instant-${pair.roomId}`}
+                      identity={guestId}
+                      displayName={myAlias}
+                      partnerAlias={pair.partnerAlias}
+                      blurPx={Math.max(4, 18 - messages.filter((m) => m.from !== "system").length * 2)}
+                      unveiled={isNormalVideo || (youClear && themClear)}
+                    />
+                  )}
+
+                  {phase === "ended" ? (
+                    <div className="instant-ended-overlay" role="status">
+                      <span className="meta">STRANGER SKIPPED</span>
+                      <h3>{pair.partnerAlias} left the room</h3>
+                      <p className="quiet">Ready to meet someone new on your wavelength?</p>
+                      <button type="button" className="btn" onClick={handleNextStranger}>
+                        Look for a new stranger &rarr;
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+
+                {!chatOpen && phase === "connected" && themClear && !youClear && veilOfferLeft > 0 ? (
+                  <div className="instant-veil-offer-banner" role="status">
+                    <span>✦ <strong>{pair.partnerAlias}</strong> peeled the veil!</span>
+                    <button type="button" className="btn instant-veil-accept-btn" onClick={handleOfferClear}>
+                      ✦ Peel veil too ({veilOfferLeft}s)
+                    </button>
+                  </div>
+                ) : null}
 
                 {!chatOpen ? (
                   <div className="instant-video-dock-bar">
                     <button
                       type="button"
-                      className={`omegle-stop-btn instant-duo-stop ${confirmNext ? "is-confirm" : ""}`}
+                      className={
+                        phase === "ended"
+                          ? "btn instant-duo-new"
+                          : `omegle-stop-btn instant-duo-stop ${confirmNext ? "is-confirm" : ""}`
+                      }
                       onClick={handleNextStranger}
                     >
-                      <span>{phase === "ended" ? "New stranger" : confirmNext ? "Confirm skip?" : "Next stranger"}</span>
+                      <span>{phase === "ended" ? "New stranger →" : confirmNext ? "Confirm skip?" : "Next stranger"}</span>
                     </button>
                     {phase === "connected" ? (
                       <button
                         type="button"
-                        className={`chip ${youClear ? "chip-on" : ""}`}
+                        className={`chip ${youClear || themClear ? "chip-on" : ""}`}
                         onClick={handleOfferClear}
                         disabled={youClear}
                       >
                         {youClear && themClear
                           ? "✦ Veil lifted"
-                          : youClear
-                            ? "Waiting…"
-                            : "✦ Peel veil"}
+                          : themClear && !youClear && veilOfferLeft > 0
+                            ? `✦ Peel veil too (${veilOfferLeft}s)`
+                            : youClear
+                              ? `Waiting (${veilOfferLeft}s)…`
+                              : "✦ Peel veil"}
                       </button>
                     ) : null}
                     <button
@@ -770,15 +861,17 @@ export function InstantChatScreen() {
                   {videoMode && phase === "connected" ? (
                     <button
                       type="button"
-                      className={`chip ${youClear ? "chip-on" : ""}`}
+                      className={`chip ${youClear || themClear ? "chip-on" : ""}`}
                       onClick={handleOfferClear}
                       disabled={youClear}
                     >
                       {youClear && themClear
                         ? "✦ Veil lifted"
-                        : youClear
-                          ? "Waiting for them…"
-                          : "✦ Peel veil"}
+                        : themClear && !youClear && veilOfferLeft > 0
+                          ? `✦ Peel veil too (${veilOfferLeft}s)`
+                          : youClear
+                            ? `Waiting (${veilOfferLeft}s)…`
+                            : "✦ Peel veil"}
                     </button>
                   ) : null}
                   {phase === "connected" ? (
@@ -817,6 +910,27 @@ export function InstantChatScreen() {
                   ) : null}
                 </div>
               </div>
+
+              {phase === "connected" && themClear && !youClear && veilOfferLeft > 0 ? (
+                <div className="instant-veil-offer-banner" role="status">
+                  <span>✦ <strong>{pair?.partnerAlias}</strong> peeled the veil!</span>
+                  <button type="button" className="btn instant-veil-accept-btn" onClick={handleOfferClear}>
+                    ✦ Peel veil too ({veilOfferLeft}s)
+                  </button>
+                </div>
+              ) : null}
+
+              {phase === "ended" ? (
+                <div className="instant-ended-banner" role="status">
+                  <div>
+                    <strong>{pair?.partnerAlias ?? "Stranger"} skipped this chat</strong>
+                    <p className="quiet">Ready to match with someone new?</p>
+                  </div>
+                  <button type="button" className="btn" onClick={handleNextStranger}>
+                    Look for a new stranger &rarr;
+                  </button>
+                </div>
+              ) : null}
 
               {youKeep && themKeep ? (
                 <div className="instant-mutual-banner" role="status">
